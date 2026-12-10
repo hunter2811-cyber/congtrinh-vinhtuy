@@ -1639,10 +1639,12 @@
     if (p.tbkc) out.push('TBKC: ' + p.tbkc);
     (p.checks || []).forEach((c, i) => {
       if (/^x$/i.test(String(c.bb || '').trim())) return;   // biên bản ghi "x" thì không đưa lần kiểm tra đó vào báo cáo (anh dặn 28/10)
-      const d = c.bb || c.tb; if (d) out.push('KT lần ' + (i + 1) + ': ' + d);
+      // Chỉ lấy ô có dạng ngày: ô TB/BB ghi chú bằng chữ (vd "đã nhắc") không phải ngày kiểm tra (sửa 10/12)
+      const d = isDmy(c.bb) ? c.bb.trim() : isDmy(c.tb) ? c.tb.trim() : ''; if (d) out.push('KT lần ' + (i + 1) + ': ' + d);
     });
     return out.join('\n');
   }
+  function isDmy(s) { return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(s || '').trim()); }
   function reportData() {
     if (rp.snap) return rp.snap;
     const to = rp.to + DAY - 1;
