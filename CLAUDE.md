@@ -104,16 +104,18 @@ node /mnt/project-files/webapp/tools/build-demo.js <thư mục ra>
 ## Giao diện
 
 - **Điện thoại** (cán bộ dùng **iPhone Safari**, thường cài ra màn hình chính): chọn khu vực, tìm công trình, nút "Gần đây" (công trình trong 10 m), nút chụp ảnh hiện ngay bên ngoài, ảnh chụp lưu thẳng vào công trình; chỉ đường Google Maps trên thẻ khi có tọa độ (danh sách điện thoại không có nút chỉ đường). Thử kỹ trên Safari iOS (camera, GPS, PWA, chuyển trang đăng nhập).
-- **Máy tính** chủ yếu để xem và quản trị: danh sách theo cột có bộ lọc, popup bản đồ, hồ sơ, sửa hiện trạng/vị trí, Báo cáo tuần. Không có nút gọi, chỉ đường, chụp ảnh.
+- **Máy tính** chủ yếu để xem và quản trị: danh sách theo cột có bộ lọc, popup bản đồ, hồ sơ, sửa hiện trạng/vị trí, Báo cáo tuần/tháng. Không có nút gọi, chỉ đường, chụp ảnh.
 - **In bìa hồ sơ và In BBKT chỉ hiện trên máy tính**, không trên điện thoại. Mẫu gốc: "Bìa hồ sơ 2026" và "BBKT phòng HTĐTNT lần 1" (`/mnt/project-files/webapp/mau-in/`). BBKT luôn đúng 2 trang A4, "Hiện trạng kiểm tra" ở đầu trang 2; giữ cơ chế tự co (`fitBbkt`).
 - In: đặt khổ giấy bằng `printPage(css)` lúc in. **Không dùng `@page` có tên** (từng gây trang trắng đầu trên Chrome).
 - Lưu hiện trạng là lưu ngầm: đóng bảng ngay, hàng chờ `outbox` trong localStorage, tự thử lại khi mất mạng.
 - Bản đồ Leaflet: không gọi `setRadius`/`setStyle` của circleMarker trong lúc đang zoom (marker bị trôi); dùng cơ chế `setR()` và lớp vẽ SmoothSVG có sẵn.
 - Phong cách: nền tối, chuyển động nhẹ (GSAP), tắt kiểm tra chính tả trong ô nhập (`spellcheck="false"`).
 
-## Báo cáo tuần
+## Báo cáo tuần và báo cáo tháng
 
-- Kỳ báo cáo **thứ Bảy → thứ Sáu**; chốt lúc 13h thứ Sáu. Tự xuất Excel 14h thứ Sáu (`xuatBaoCaoTuan`, trigger bật bằng `caiLichBaoCao`), lưu Drive theo cây "Năm yyyy / Tháng MM", gửi email cho anh. 8h thứ Bảy `danhDauXong` đánh dấu "xong" cho công trình đưa vào sử dụng trong kỳ.
-- Mục I–III theo Địa bàn (KV 1 Thanh Lương; KV 2 Vĩnh Tuy; KV 3 Vĩnh Tuy + Mai Động + Vĩnh Hưng), xếp theo ngày thi công tăng dần. Mục IV: đưa vào sử dụng trong tuần. Mục V: đã thông báo khởi công nhưng chưa thi công, xếp theo ngày TBKC. Bỏ công trình Hoàn thành/Đã sử dụng ở các mục chính.
-- Mọi công trình là "Có phép", vi phạm = 0, cột Ghi chú và Đơn thư để trống; lần kiểm tra có ô BB = "x" thì không đưa vào Biện pháp xử lý.
-- Kỳ đã qua hiển thị bản chốt lưu ở tab "Báo cáo đã chốt" (`apiGetReport`); chưa có thì tính lại và ghi chú.
+- Kỳ tuần **thứ Bảy → thứ Sáu**; chốt lúc 13h thứ Sáu. Tự xuất Excel 14h thứ Sáu (`xuatBaoCaoTuan`, trigger bật bằng `caiLichBaoCao`), lưu Drive theo cây "Năm yyyy / Tháng MM", gửi email cho anh.
+- **Thứ Sáu cuối cùng của tháng** lập **báo cáo tháng thay cho báo cáo tuần** (vẫn lưu bản chốt tuần đó). Kỳ tháng: thứ Bảy sau thứ Sáu cuối tháng trước → thứ Sáu cuối tháng này (vd tháng 12/2026: 28/11–25/12), cũng chốt 13h. Chạy tay: `xuatBaoCaoThang`, `luuLaiBanChotThang`.
+- Báo cáo tuần: mục I–III theo Địa bàn (KV 1 Thanh Lương; KV 2 Vĩnh Tuy; KV 3 Vĩnh Tuy + Mai Động + Vĩnh Hưng), xếp theo ngày thi công tăng dần; mục IV: đã thông báo khởi công nhưng chưa thi công, xếp theo ngày TBKC. Báo cáo tháng: I–III như trên, IV: đưa vào sử dụng trong tháng (đánh số riêng), V: đã thông báo khởi công. Bỏ công trình Hoàn thành/Đã sử dụng ở các mục chính.
+- **Không còn** tự đổi công trình đưa vào sử dụng thành "xong" (`danhDauXong` bỏ từ 10/12/2026, chỉ còn tự gỡ lịch cũ).
+- Mọi công trình là "Có phép", vi phạm = 0, cột Ghi chú và Đơn thư để trống. Biện pháp xử lý: "TBKC" rồi "KT lần N" **chỉ lấy cột BB L1–L3** (không lấy cột TB); ô BB = "x" thì bỏ lần đó.
+- Kỳ đã qua hiển thị bản chốt lưu ở tab "Báo cáo đã chốt" (`apiGetReport`, khóa: kỳ tuần = ngày đầu kỳ `yyyy-MM-dd`, kỳ tháng = `thang-yyyy-MM`); chưa có thì tính lại và ghi chú.

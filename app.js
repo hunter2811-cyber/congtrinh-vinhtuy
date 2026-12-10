@@ -1576,7 +1576,7 @@
   }
   document.querySelector('.pagetabs').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b) setPage(b.dataset.page); });
 
-  /* ---------------- Báo cáo tuần ---------------- */
+  /* ---------------- Báo cáo tuần, báo cáo tháng ---------------- */
   // Lập theo mẫu tab "Bao cao tuan": chia khu I, II, III theo cột Địa bàn; mục IV là công trình chuyển sang "Đã đưa vào
   // sử dụng" trong kỳ (đánh số riêng); mục V là công trình đã thông báo khởi công nhưng chưa thi công. Bỏ công trình đã xong
   // hoặc đã đưa vào sử dụng từ trước kỳ. Trong mỗi khu xếp theo ngày thi công.
@@ -1588,18 +1588,24 @@
       { key: 'I', title: 'I. KV 1 - PHÍA BẮC PHỐ LẠC TRUNG (TDP 1÷7)' },
       { key: 'II', title: 'II. KV 2 - PHÍA NAM PHỐ LẠC TRUNG ĐẾN PHÍA BẮC PHỐ MINH KHAI (TDP 8÷16)' },
       { key: 'III', title: 'III. KV 3 - PHÍA NAM PHỐ MINH KHAI (TDP 17÷38)' },
-      { key: '?', title: 'CÔNG TRÌNH CHƯA GHI ĐỊA BÀN' },   // chỉ hiện khi có
-      { key: 'SD', title: 'IV. CÁC CÔNG TRÌNH ĐÃ ĐƯA VÀO SỬ DỤNG TRONG TUẦN', own: true },   // đánh số lại từ 1 (mẫu anh gửi 06/11)
-      { key: 'KC', title: 'V. CÁC CÔNG TRÌNH ĐÃ THÔNG BÁO KHỞI CÔNG' }
+      { key: '?', title: 'CÔNG TRÌNH CHƯA GHI ĐỊA BÀN' }   // chỉ hiện khi có
     ],
+    // Báo cáo tuần (anh chốt 30/11): bỏ mục công trình đưa vào sử dụng, mục đã thông báo khởi công thành mục IV.
+    // Báo cáo tháng: thêm mục IV công trình đưa vào sử dụng trong tháng (đánh số riêng), đã thông báo khởi công là mục V.
+    tail: {
+      tuan: [{ key: 'KC', title: 'IV. CÁC CÔNG TRÌNH ĐÃ THÔNG BÁO KHỞI CÔNG' }],
+      thang: [
+        { key: 'SD', title: 'IV. CÁC CÔNG TRÌNH ĐÃ ĐƯA VÀO SỬ DỤNG TRONG THÁNG', own: true },
+        { key: 'KC', title: 'V. CÁC CÔNG TRÌNH ĐÃ THÔNG BÁO KHỞI CÔNG' }
+      ]
+    },
     // Dòng tổng hợp theo file mẫu anh căn chỉnh (28/10): nhãn bên trái căn phải, nội dung bắt đầu từ cột Số GPXD
     summary: d => [
       ['Tổng số ' + d.total + ' công trình, trong đó:', ' ' + d.legal + ' đúng phép; ' + d.unlicensed + ' công trình không phép; ' + d.wrong + ' công trình sai phép;'],
       ['', '- ' + d.building + ' công trình đang thi công;'],
       ['', ' - ' + d.notice + ' công trình đã thông báo khởi công.'],
-      ['Tổng số vi phạm: ', d.wrong + ' sai phép + ' + d.unlicensed + ' không phép = ' + (d.wrong + d.unlicensed) + ' công trình.'],
-      ['Tổng số CT đưa vào sử dụng trong tuần:', ' ' + d.used + ' công trình']
-    ],
+      ['Tổng số vi phạm: ', d.wrong + ' sai phép + ' + d.unlicensed + ' không phép = ' + (d.wrong + d.unlicensed) + ' công trình.']
+    ].concat(d.kind === 'tuan' ? [] : [['Tổng số CT đưa vào sử dụng trong ' + (d.kind === 'thang' ? 'tháng' : 'tuần') + ':', ' ' + d.used + ' công trình']]),   // bản chốt tuần cũ (chưa có kind) giữ dòng này
     signers: [
       { role: 'TỔ VIÊN', name: '' },
       { role: 'PHÓ PHÒNG', name: 'Vũ Huy Khiêm' },
@@ -1609,17 +1615,21 @@
   const REPORT_COLS = [5, 32.86, 7, 7, 7, 26, 26.71, 24.57, 11.86, 8];   // độ rộng cột theo file mẫu anh căn chỉnh (đơn vị Excel)
   const REPORT_W = REPORT_COLS.reduce((a, b) => a + b, 0);
   const DAY = 864e5;
-  const rp = { from: 0, to: 0, week: 0, snap: null, snaps: {} };
+  const rp = { kind: 'tuan', from: 0, to: 0, week: 0, snap: null, snaps: {} };
+  /** Khóa bản chốt: kỳ tuần theo ngày đầu kỳ (yyyy-MM-dd), kỳ tháng thêm chữ "thang-" và tháng (vd thang-2026-12). */
+  const snapKey = () => rp.kind === 'thang' ? 'thang-' + monthLabel(rp.to, '-') : isoDate(rp.from);
+  /** Tháng của kỳ: tháng chứa thứ Sáu cuối kỳ. sep '/' → 12/2026, '-' → 2026-12. */
+  function monthLabel(t, sep) { const d = new Date(t); return sep === '-' ? d.getFullYear() + '-' + pad(d.getMonth() + 1) : pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
   /** Kỳ đã qua: lấy bản chốt máy chủ lưu lúc 14h thứ Sáu cùng file Excel (sửa 14/11) để hiện đúng báo cáo đã lập; chưa có thì tính theo dữ liệu hiện tại. */
   function loadSnapshot() {
     rp.snap = null;
-    const key = isoDate(rp.from);
+    const key = snapKey();
     if (rp.to + DAY > Date.now()) return;   // kỳ chưa hết: luôn tính theo dữ liệu hiện tại
     if (key in rp.snaps) { rp.snap = rp.snaps[key]; return; }
     call('apiGetReport', key).then(s => {
       s = s && Array.isArray(s.sections) ? s : null;
       if (s) rp.snaps[key] = s;   // chưa có bản chốt thì không nhớ, lần mở sau hỏi lại máy chủ
-      if (isoDate(rp.from) === key && s) { rp.snap = s; renderReport(); }
+      if (snapKey() === key && s) { rp.snap = s; renderReport(); }
     }).catch(() => {});
   }
   const isoDate = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -1632,6 +1642,23 @@
     const from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back + week * 7).getTime();
     return { from, to: new Date(from).setDate(new Date(from).getDate() + 6) };
   }
+  /** Thứ Sáu cuối cùng của tháng m (0–11) năm y. */
+  function lastFriday(y, m) { const d = new Date(y, m + 1, 0); return new Date(y, m, d.getDate() - (d.getDay() + 2) % 7).getTime(); }
+  /**
+   * Kỳ báo cáo tháng (đề xuất 30/11): từ thứ Bảy sau thứ Sáu cuối tháng trước đến thứ Sáu cuối tháng này, nối liền các kỳ tuần
+   * (tháng 11/2026: 31/10–27/11; tháng 12/2026: 28/11–25/12). Đã qua thứ Sáu cuối tháng thì "tháng này" là kỳ tháng sau.
+   * month = 0 là tháng này, -1 là tháng trước.
+   */
+  function reportMonth(month) {
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    let y = d.getFullYear(), m = d.getMonth();
+    if (d.getTime() > lastFriday(y, m)) m++;
+    m += month;
+    const to = lastFriday(y, m), prev = new Date(lastFriday(y, m - 1));
+    return { from: new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 1).getTime(), to };
+  }
+  /** Kỳ tuần kết thúc đúng thứ Sáu cuối tháng thì máy chủ lập báo cáo tháng thay cho báo cáo tuần. */
+  const isMonthEndWeek = to => { const d = new Date(to); return d.getDay() === 5 && lastFriday(d.getFullYear(), d.getMonth()) === to; };
   /** Chủ đầu tư: mỗi người một dòng (file gốc ghi Ông – Bà). */
   function reportOwners(p) { return String(p.owner || '').split(/\s+–\s+|\n/).map(x => x.trim()).filter(Boolean); }
   function reportSteps(p) {
@@ -1639,12 +1666,11 @@
     if (p.tbkc) out.push('TBKC: ' + p.tbkc);
     (p.checks || []).forEach((c, i) => {
       if (/^x$/i.test(String(c.bb || '').trim())) return;   // biên bản ghi "x" thì không đưa lần kiểm tra đó vào báo cáo (anh dặn 28/10)
-      // Chỉ lấy ô có dạng ngày: ô TB/BB ghi chú bằng chữ (vd "đã nhắc") không phải ngày kiểm tra (sửa 10/12)
-      const d = isDmy(c.bb) ? c.bb.trim() : isDmy(c.tb) ? c.tb.trim() : ''; if (d) out.push('KT lần ' + (i + 1) + ': ' + d);
+      // Chỉ lấy cột Biên bản (BB L1–L3), không lấy cột Thông báo (anh chốt 10/12)
+      const d = String(c.bb || '').trim(); if (d) out.push('KT lần ' + (i + 1) + ': ' + d);
     });
     return out.join('\n');
   }
-  function isDmy(s) { return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(s || '').trim()); }
   function reportData() {
     if (rp.snap) return rp.snap;
     const to = rp.to + DAY - 1;
@@ -1657,9 +1683,10 @@
       const first = Math.min(dateValue(p.tbkc) || Infinity, dateValue(p.start) || Infinity);
       return !(first !== Infinity && first > to);   // công trình mới có sau kỳ báo cáo thì chưa tính
     });
-    // Mục IV: hiện trạng chuyển sang "Đã đưa vào sử dụng" (trong app hoặc trong file) trong kỳ báo cáo. Kỳ chốt lúc 13h thứ Sáu
-    // (anh chốt 06/11): từ sau 13h thứ Sáu tuần trước đến 13h thứ Sáu cuối kỳ; 8h thứ Bảy máy chủ tự đổi các công trình này thành "xong".
-    const used = state.projects.filter(p => stageOf(p) === 'sudung' && p.statusAt > rp.from - 11 * 36e5 && p.statusAt <= rp.to + 13 * 36e5);
+    // Báo cáo tháng, mục IV: hiện trạng chuyển sang "Đã đưa vào sử dụng" (trong app hoặc trong file) trong kỳ. Kỳ chốt lúc 13h thứ Sáu:
+    // từ sau 13h thứ Sáu cuối tháng trước đến 13h thứ Sáu cuối tháng này. Báo cáo tuần không còn mục này (anh chốt 30/11).
+    const used = rp.kind !== 'thang' ? [] :
+      state.projects.filter(p => stageOf(p) === 'sudung' && p.statusAt > rp.from - 11 * 36e5 && p.statusAt <= rp.to + 13 * 36e5);
     const by = { SD: used };
     rows.forEach(p => {
       // Mục V: hiện trạng "chưa thi công" và chưa có ngày thi công; có ngày thi công rồi thì chuyển về khu I, II, III
@@ -1667,7 +1694,7 @@
       (by[key] = by[key] || []).push(p);
     });
     let tt = 0;
-    const sections = REPORT.sections.filter(s => s.key !== '?' || by['?']).map(s => { let own = 0; return {
+    const sections = REPORT.sections.concat(REPORT.tail[rp.kind]).filter(s => s.key !== '?' || by['?']).map(s => { let own = 0; return {
       key: s.key, title: s.title,
       rows: (by[s.key] || []).sort((a, b) => order(a) - order(b) || idNum(a) - idNum(b)).map(p => ({
         id: p.id, tt: s.own ? ++own : ++tt, owners: reportOwners(p), address: p.address,
@@ -1677,15 +1704,21 @@
     }; });
     const total = rows.length, notice = (by.KC || []).length;
     // App chỉ quản lý công trình có phép: mọi công trình đánh dấu "Có phép", số vi phạm bằng 0 như mẫu
-    return { sections, total, legal: total, unlicensed: 0, wrong: 0, building: total - notice, notice, used: used.length, noArea: (by['?'] || []).length };
+    return { kind: rp.kind, sections, total, legal: total, unlicensed: 0, wrong: 0, building: total - notice, notice, used: used.length, noArea: (by['?'] || []).length };
   }
   function renderReport() {
     if (!rp.from) setReportWeek(0, true);
-    const d = reportData();
+    const d = reportData(), month = d.kind !== 'tuan';   // bản chốt tuần cũ chưa có kind: vẫn hiện số đưa vào sử dụng như lúc lưu
     $('rpStats').innerHTML = [
       [d.total, 'Tổng số công trình'], [d.legal, 'Đúng phép'], [d.building, 'Đang thi công'], [d.notice, 'Chưa khởi công']
     ].map(x => '<div class="rp-stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>').join('');
-    $('rpViol').innerHTML = 'Vi phạm: ' + d.wrong + ' sai phép + ' + d.unlicensed + ' không phép = <b>' + (d.wrong + d.unlicensed) + '</b> công trình<br>Đưa vào sử dụng trong tuần: <b>' + d.used + '</b> công trình';
+    $('rpViol').innerHTML = 'Vi phạm: ' + d.wrong + ' sai phép + ' + d.unlicensed + ' không phép = <b>' + (d.wrong + d.unlicensed) + '</b> công trình' +
+      (month ? '<br>Đưa vào sử dụng trong ' + (d.kind === 'thang' ? 'tháng' : 'tuần') + ': <b>' + d.used + '</b> công trình' : '');
+    // Tuần cuối tháng: nhắc anh thứ Sáu đó lập báo cáo tháng thay cho báo cáo tuần
+    const note = $('rpNote'), endWeek = rp.kind === 'tuan' && isMonthEndWeek(rp.to);
+    note.hidden = !endWeek;
+    if (endWeek) note.innerHTML = 'Tuần cuối tháng ' + monthLabel(rp.to, '/') + ': thứ Sáu ' + dmy(rp.to) + ' lập <b>báo cáo tháng</b> thay cho báo cáo tuần.' +
+      '<br><button type="button" data-go-month>Xem báo cáo tháng ' + monthLabel(rp.to, '/') + '</button>';
     $('rpInfo').textContent = (rp.snap ? 'Bản đã chốt, lưu lúc ' + rp.snap.savedAt + ' · ' : rp.to + DAY <= Date.now() ? 'Chưa có bản chốt, tính theo dữ liệu hiện tại · ' : '') + d.total + ' công trình';
     const cell = (v, cls) => '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>';
     const body = d.sections.map(sec => '<tr class="sec"><td colspan="10">' + esc(sec.title) + '</td></tr>' +
@@ -1696,7 +1729,7 @@
     $('rpPaper').innerHTML =
       (d.noArea ? '<p class="rp-noarea">' + d.noArea + ' công trình chưa ghi cột Địa bàn trong file dữ liệu nên chưa xếp được vào khu I, II, III. Anh bổ sung trong file rồi tải lại.</p>' : '') +
       '<div class="rp-head"><div><span>' + REPORT.org[0] + '</span><b>' + REPORT.org[1] + '</b></div><div><b>' + REPORT.nation[0] + '</b><b class="u">' + REPORT.nation[1] + '</b></div></div>' +
-      '<h1>' + REPORT.title + '</h1><p class="rp-period">(Từ ' + dmy(rp.from) + ' đến ' + dmy(rp.to) + ')</p>' +
+      '<h1>' + reportTitle() + '</h1><p class="rp-period">(Từ ' + dmy(rp.from) + ' đến ' + dmy(rp.to) + ')</p>' +
       '<div class="rp-sum">' + REPORT.summary(d).map(x => '<span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span>').join('') + '</div>' +
       '<table class="rp-table"><colgroup>' + REPORT_COLS.map(w => '<col style="width:' + (w / REPORT_W * 100).toFixed(2) + '%">').join('') + '</colgroup>' +
       '<thead><tr><th rowspan="2">TT</th><th rowspan="2">Tên chủ đầu tư, địa điểm xây dựng</th><th colspan="3">Cơ sở pháp lý</th><th rowspan="2">Số GPXD<br>Ngày cấp<br>Quy mô</th><th rowspan="2">Hiện trạng công trình</th><th rowspan="2">Biện pháp xử lý</th><th rowspan="2">Ghi chú</th><th rowspan="2">Đơn thư</th></tr>' +
@@ -1707,8 +1740,24 @@
     $('rpPaper').querySelector('.rp-sign').style.gridTemplateColumns = pc(0, 6) + ' ' + pc(6, 7) + ' ' + pc(7, 10);
     $('rpPaper').querySelector('.rp-sum').style.gridTemplateColumns = pc(0, 5) + ' 1fr';
   }
+  const reportTitle = () => REPORT.title + (rp.kind === 'thang' ? ' THÁNG ' + monthLabel(rp.to, '/') : '');
+  const reportFile = () => rp.kind === 'thang' ? 'Bao cao thang ' + monthLabel(rp.to, '-').split('-').reverse().join('-')
+    : 'Bao cao tuan ' + dmy(rp.from).replace(/\//g, '-') + ' den ' + dmy(rp.to).replace(/\//g, '-');
+  /** Đổi giữa báo cáo tuần và báo cáo tháng; to (nếu có) chọn đúng kỳ tháng chứa ngày đó. */
+  function setReportKind(kind, to) {
+    rp.kind = kind;
+    $('rpKind').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+    const chips = $('rpWeeks').querySelectorAll('[data-week]');
+    chips[0].textContent = kind === 'thang' ? 'Tháng trước' : 'Tuần trước';
+    chips[1].textContent = kind === 'thang' ? 'Tháng này' : 'Tuần này';
+    let n = 0;
+    if (kind === 'thang' && to) while (n > -24 && reportMonth(n).to > to) n--;
+    setReportWeek(n);
+  }
+  $('rpKind').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b && b.dataset.kind !== rp.kind) setReportKind(b.dataset.kind); });
+  $('rpNote').addEventListener('click', e => { if (e.target.closest('[data-go-month]')) setReportKind('thang', rp.to); });
   function setReportWeek(week, quiet) {
-    const w = reportWeek(week);
+    const w = rp.kind === 'thang' ? reportMonth(week) : reportWeek(week);
     rp.week = week; rp.from = w.from; rp.to = w.to; loadSnapshot();
     $('rpFrom').value = isoDate(rp.from); $('rpTo').value = isoDate(rp.to);
     $('rpWeeks').querySelectorAll('[data-week]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.week === week)));
@@ -1726,7 +1775,7 @@
   $('rpPrint').onclick = () => {
     renderReport();
     const t = document.title;
-    document.title = 'Bao cao tuan ' + dmy(rp.from).replace(/\//g, '-') + ' den ' + dmy(rp.to).replace(/\//g, '-');   // tên file PDF gợi ý
+    document.title = reportFile();   // tên file PDF gợi ý
     document.documentElement.classList.add('in-bao-cao');
     printPage('size: A4 landscape; margin: 0;');   // lề 0 để trình duyệt không in header/footer (ngày, link, số trang); lề thật nằm ở .rp-paper
     window.print();
@@ -1752,7 +1801,7 @@
     loadExcel().then(X => buildExcel(X, reportData())).then(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'Bao cao tuan ' + dmy(rp.from).replace(/\//g, '-') + ' den ' + dmy(rp.to).replace(/\//g, '-') + '.xlsx';
+      a.download = reportFile() + '.xlsx';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast('Đã tải file Excel', 2500, true);
@@ -1761,7 +1810,7 @@
   function buildExcel(X, d) {
     // Bố cục theo file mẫu anh căn chỉnh lại (28/10)
     const wb = new X.Workbook();
-    const ws = wb.addWorksheet('Bao cao tuan', {
+    const ws = wb.addWorksheet(rp.kind === 'thang' ? 'Bao cao thang' : 'Bao cao tuan', {
       pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
         margins: { left: 0.3937, right: 0.3937, top: 0.5118, bottom: 0.5118, header: 0.3, footer: 0.3 } }
     });
@@ -1778,7 +1827,7 @@
     merge(2, 2, 2, 5, REPORT.org[1], { align: mid, font: { bold: true } });
     merge(1, 7, 1, 10, REPORT.nation[0], { align: mid, font: { bold: true } });
     merge(2, 7, 2, 10, REPORT.nation[1], { align: mid, font: { bold: true, underline: true } });
-    merge(4, 1, 4, 10, REPORT.title, { align: mid, font: { bold: true, size: 13 } });
+    merge(4, 1, 4, 10, reportTitle(), { align: mid, font: { bold: true, size: 13 } });
     merge(5, 1, 5, 10, '(Từ ' + dmy(rp.from) + ' đến ' + dmy(rp.to) + ')', { align: mid, font: { italic: true } });
     const sum = REPORT.summary(d);
     sum.forEach((x, i) => {

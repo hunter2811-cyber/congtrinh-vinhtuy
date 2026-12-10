@@ -15,7 +15,7 @@
       <nav class="pagetabs" aria-label="Trang">
         <button type="button" data-page="map" aria-current="page">Bản đồ</button>
         <button type="button" data-page="list">Danh sách công trình</button>
-        <button type="button" data-page="report">Báo cáo tuần</button>
+        <button type="button" data-page="report">Báo cáo</button>
       </nav>
       <div class="topbar-right">
         <span class="stamp num" id="stamp"></span>
@@ -117,12 +117,17 @@
     <!-- Trang báo cáo tuần (máy tính) -->
     <div class="reportpage" id="pageReport">
       <aside class="rp-side" aria-label="Thiết lập báo cáo">
+        <div class="rp-kind" id="rpKind" role="group" aria-label="Loại báo cáo">
+          <button type="button" data-kind="tuan" aria-pressed="true">Báo cáo tuần</button>
+          <button type="button" data-kind="thang" aria-pressed="false">Báo cáo tháng</button>
+        </div>
         <section class="rp-sec">
           <h2 class="rp-h">Kỳ báo cáo</h2>
           <div class="rp-weeks" id="rpWeeks">
             <button type="button" class="chip" data-week="-1">Tuần trước</button>
             <button type="button" class="chip" data-week="0">Tuần này</button>
           </div>
+          <p class="rp-note" id="rpNote" hidden></p>
           <div class="rp-dates">
             <label>Từ ngày<input type="date" id="rpFrom"></label>
             <label>Đến ngày<input type="date" id="rpTo"></label>
