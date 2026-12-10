@@ -24,7 +24,7 @@
   <!-- Phông cho bìa hồ sơ khi in: năm (giống Elephant) và tiêu đề (giống .VnBodoniH) -->
   <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Playfair+Display:wght@900&display=swap&subset=vietnamese" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=6d5967044d81">
+  <link rel="stylesheet" href="styles.css?v=a4f74f1b1115">
 </head>
 <body>
   <div id="app" class="app" data-view="map" data-page="map">
@@ -44,7 +44,7 @@
       <nav class="pagetabs" aria-label="Trang">
         <button type="button" data-page="map" aria-current="page">Bản đồ</button>
         <button type="button" data-page="list">Danh sách công trình</button>
-        <button type="button" data-page="report">Báo cáo tuần</button>
+        <button type="button" data-page="report">Báo cáo</button>
       </nav>
       <div class="topbar-right">
         <span class="stamp num" id="stamp"></span>
@@ -146,12 +146,17 @@
     <!-- Trang báo cáo tuần (máy tính) -->
     <div class="reportpage" id="pageReport">
       <aside class="rp-side" aria-label="Thiết lập báo cáo">
+        <div class="rp-kind" id="rpKind" role="group" aria-label="Loại báo cáo">
+          <button type="button" data-kind="tuan" aria-pressed="true">Báo cáo tuần</button>
+          <button type="button" data-kind="thang" aria-pressed="false">Báo cáo tháng</button>
+        </div>
         <section class="rp-sec">
           <h2 class="rp-h">Kỳ báo cáo</h2>
           <div class="rp-weeks" id="rpWeeks">
             <button type="button" class="chip" data-week="-1">Tuần trước</button>
             <button type="button" class="chip" data-week="0">Tuần này</button>
           </div>
+          <p class="rp-note" id="rpNote" hidden></p>
           <div class="rp-dates">
             <label>Từ ngày<input type="date" id="rpFrom"></label>
             <label>Đến ngày<input type="date" id="rpTo"></label>
@@ -245,9 +250,9 @@
 
   <datalist id="statusList"></datalist>
 
-  <script src="config.js?v=6d5967044d81"></script>
+  <script src="config.js?v=a4f74f1b1115"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="app.js?v=6d5967044d81"></script>
+  <script src="app.js?v=a4f74f1b1115"></script>
 </body>
 </html>
