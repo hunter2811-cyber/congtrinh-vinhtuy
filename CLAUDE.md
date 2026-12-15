@@ -46,7 +46,7 @@ Repo này **chỉ chứa bản đã dựng** của giao diện, không chứa m�
 Mã gốc nằm trong thư mục dự án dùng chung `/mnt/project-files/webapp/`:
 
 - `src/` — mã giao diện gốc (Index, Styles, App). **Sửa ở đây, không sửa tay `app.js`/`styles.css` trong repo.**
-- `apps-script/` — 6 file `.gs` và `appsscript.json`: `Config.gs` (cấu hình), `Api.gs` (doPost, đăng nhập, ảnh, vị trí), `Data.gs` (đọc dữ liệu, cấp mã, nhóm hiện trạng), `BaoCao.gs` (báo cáo tuần, tự xuất Excel, bản chốt), `AnhNho.gs` (ảnh nhỏ), `Setup.gs` (hàm chạy tay: `caiDat`, `kiemTra`, `kiemTraCot`, `kiemTraMa`, `suaLechMa`, `lamMoiCapNhat`, `doTocDo`), `appsscript.json`. File `.gs` **không đưa lên repo** (repo public).
+- `apps-script/` — 7 file `.gs` và `appsscript.json`: `Config.gs` (cấu hình), `Api.gs` (doPost, đăng nhập, ảnh, vị trí), `Data.gs` (đọc dữ liệu, cấp mã, nhóm hiện trạng), `BaoCao.gs` (báo cáo tuần, tự xuất Excel, bản chốt), `AnhNho.gs` (ảnh nhỏ), `ThongBao.gs` (thông báo kiểm tra, Dropbox, tab Tiến độ thi công; hàm chạy tay `caiThongBao`, `ketNoiDropbox`, `xemTruocThongBao`, `caiLichThongBao`), `Setup.gs` (hàm chạy tay: `caiDat`, `kiemTra`, `kiemTraCot`, `kiemTraMa`, `suaLechMa`, `lamMoiCapNhat`, `doTocDo`), `appsscript.json`. File `.gs` **không đưa lên repo** (repo public).
 - `tools/build-web.js` — dựng giao diện; `tools/web-config.js` — nguồn của `config.js`; `tools/build-demo.js` — dựng demo dữ liệu giả.
 - `tools/gia-lap-may-chu/` — giả lập Apps Script chạy bằng Node để thử `.gs`.
 - `backup-*/` — bản lưu trước mỗi lần sửa lớn. Trước khi sửa `.gs` đáng kể, chép bản hiện tại vào một thư mục `backup-truoc-<việc>/`.
@@ -110,6 +110,14 @@ node /mnt/project-files/webapp/tools/build-demo.js <thư mục ra>
 - Lưu hiện trạng là lưu ngầm: đóng bảng ngay, hàng chờ `outbox` trong localStorage, tự thử lại khi mất mạng.
 - Bản đồ Leaflet: không gọi `setRadius`/`setStyle` của circleMarker trong lúc đang zoom (marker bị trôi); dùng cơ chế `setR()` và lớp vẽ SmoothSVG có sẵn.
 - Phong cách: nền tối, chuyển động nhẹ (GSAP), tắt kiểm tra chính tả trong ô nhập (`spellcheck="false"`).
+
+## Thông báo kiểm tra
+
+- Mỗi công trình kiểm tra 3 lần: lần 1 khi chuyển sang Thi công móng; lần 2 khi thi công tầng 3 (dưới 3 tầng: khi thi công tum); lần 3 khi Hoàn thiện. Ngày BB = ngày kiểm tra trong thông báo.
+- Ngày kiểm tra theo ngày tạo thông báo: thứ Hai–thứ Tư sau 2 ngày; thứ Năm, thứ Sáu → thứ Ba tuần sau; cập nhật thứ Bảy, Chủ nhật, ngày lễ coi như ngày làm việc kế tiếp. Hạn trình ký = ngày làm việc trước ngày kiểm tra. Giờ mặc định 8h30 đến 11h30. Cách tính có ở **hai nơi**: `src/App.html` (`henOf`, `hanTrinh`, `inspPlan`) và `ThongBao.gs` (`henOf_`, `hanTrinh_`, `inspPlan_`).
+- Máy chủ tạo file nháp Word từ mẫu có trường `{{...}}` trong Dropbox của anh (`<năm khởi công>/<STT>. <chủ đầu tư> - <địa chỉ>/TB lần N - KT dd.mm.yyyy (nháp).docx`) ngay khi lưu hiện trạng đạt mốc (ngày làm việc), và lúc 6h sáng mỗi ngày. Anh trình ký thì xóa chữ "(nháp)"; quá hạn trình thì đổi thành "(hết hạn)" và tạo nháp mới. Mốc đã qua trước khi bật tính năng ghi "x", không tự tạo.
+- Tab "Tiến độ thi công" (cột ID cuối bị ẩn) ghi ngày đầu tiên thấy mỗi mốc; TB/BB app biết mà file chưa có thì tô vàng ở đó và ở tab "Cập nhật dữ liệu". Không có tab hay trang "Lịch kiểm tra".
+- Số điện thoại liên hệ, ngày lễ nằm ở `CFG.TB` (máy chủ), gửi cho app qua `apiBootstrap` (`tb`), không ghi vào repo. Nút "Tạo file nháp Dropbox" chỉ cho admin. Nhắc việc trên máy cơ quan bằng script PowerShell (không gửi email).
 
 ## Báo cáo tuần và báo cáo tháng
 

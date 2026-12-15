@@ -276,6 +276,7 @@
   }
   function apply(res) {
     state.user = res.user;
+    state.tb = res.tb || null;   // cấu hình thông báo kiểm tra từ máy chủ (giờ, ngày lễ, dòng liên hệ); máy chủ cũ thì null
     res.projects.forEach(p => { p.owner = displayOwner(p.owner); });
     state.projects = res.projects;
     state.byId = Object.fromEntries(res.projects.map(p => [p.id, p]));
@@ -1263,18 +1264,27 @@
     const p = state.byId[stFor.id];
     const status = stFor.pick || $('stText').value.trim();
     if (!status) return;
+    const before = inspPlan(p).map(x => !!x.hit);
     const job = outbox.add({ id: p.id, status, t: Date.now(), by: state.user.name });
     applyPendingStatus(p, job);
+    // Vừa đạt mốc kiểm tra: máy chủ tạo ngay file thông báo nháp trong Dropbox cùng lượt lưu hiện trạng (anh chốt 16/12)
+    // (như máy chủ: bỏ qua lần đã có TB/BB trong file, hoặc đã có lần sau)
+    const done = i => [0, 1, 2].some(j => j >= i && p.checks && p.checks[j] && (p.checks[j].tb || p.checks[j].bb));
+    const hit = inspPlan(p).find((x, i) => x.hit && !before[i] && !done(i));
     closeStatus();
     refresh(); updateNear();
     if (isOpen($('detail')) && state.selected === p.id) openDetail(p.id);
     if (!$('mpop').hidden && $('mpop').dataset.id === p.id) showPop(p);
-    toast('Đã cập nhật: ' + status, 2200, true);
+    const nghi = ngayNghi(new Date()), tao = fmtD(ngayTao('').getTime());
+    if (hit && nghi) toast('Đã cập nhật: ' + status + '. Đạt mốc kiểm tra lần ' + hit.lan + ': thông báo nháp sẽ được tạo sáng ' + thuOf(tao) + ' ' + tao + ', kiểm tra ' + thuOf(hit.hen) + ' ' + hit.hen + '.', 5200, true);
+    else if (hit) toast('Đã cập nhật: ' + status + '. Đạt mốc kiểm tra lần ' + hit.lan + ': đã tạo thông báo nháp, kiểm tra ' + thuOf(hit.hen) + ' ' + hit.hen + ', trình ký trước ' + hanTrinh(hit.hen) + '.', 5200, true);
+    else toast('Đã cập nhật: ' + status, 2200, true);
   }
   function applyPendingStatus(p, job) {
     p.last = Object.assign({}, p.last || {}, { t: job.t, at: stampNow(new Date(job.t)), by: job.by, status: job.status, count: (p.last ? p.last.count || 0 : 0) + 1 });
     p.status = job.status; p.statusFrom = 'app'; p.group = groupOf(job.status, p);
     p.statusAt = job.t;   // báo cáo tuần tính mục IV theo lúc đổi hiện trạng
+    noteProgress(p, job.status, job.t);   // đạt mốc kiểm tra: máy chủ ghi ngày vào tab Tiến độ thi công và tạo thông báo nháp
   }
 
   /*
@@ -1943,7 +1953,7 @@
         '<div class="d-actions"><button type="button" class="btn primary big" data-inspect>' + ICON.cam + 'Chụp ảnh và kiểm tra</button>' +
           '<a class="btn big" href="' + dirUrl(p) + '" target="_blank" rel="noopener">' + ICON.dir + 'Chỉ đường</a>' +
           (p.phone ? '<a class="btn big" href="tel:' + esc(p.phone.split(/\s|\n/)[0].replace(/[^\d+]/g, '')) + '">Gọi chủ đầu tư</a>' : '<span></span>') + '</div>' +
-        '<div class="d-print"><button type="button" class="btn" data-cover>' + ICON.print + 'In bìa hồ sơ</button><button type="button" class="btn" data-bbkt>' + ICON.print + 'In BBKT</button></div>' +
+        '<div class="d-print"><button type="button" class="btn" data-cover>' + ICON.print + 'In bìa hồ sơ</button><button type="button" class="btn" data-bbkt>' + ICON.print + 'In BBKT</button><button type="button" class="btn" data-notice>' + ICON.print + 'In thông báo kiểm tra</button></div>' +
         '<div class="card"><div class="card-head"><h2>Hiện trạng</h2><button type="button" class="btn small status-edit" data-status>' + ICON.status + 'Cập nhật</button></div>' + (ph ? '<div class="st-row"><button type="button" class="st-thumb" aria-label="Xem ảnh gần nhất cỡ lớn"><span class="zoom" aria-hidden="true">' + ICON.expand + '</span></button><div>' : '') +
           '<div class="status-now">' + esc(p.status || '—') + '</div><div class="status-src">' + src + '</div>' +
           (ph ? '<div class="status-src">Ảnh gần nhất ' + esc(ph.at) + '. Bấm vào ảnh để xem lớn.</div></div></div>' : '') + '</div>' +
@@ -1971,6 +1981,7 @@
     el.querySelector('.status-edit').onclick = () => openStatus(p.id);
     el.querySelector('[data-cover]').onclick = () => openCover(p.id);
     el.querySelector('[data-bbkt]').onclick = () => openCover(p.id, 'bbkt');
+    el.querySelector('[data-notice]').onclick = () => openNotice(p.id);
     const le = el.querySelector('[data-locedit]'), ld = el.querySelector('[data-locdel]');
     if (le) le.onclick = () => openLocEdit(p.id);
     if (ld) ld.onclick = () => askDeleteLoc(p.id);
@@ -2684,6 +2695,205 @@
     if (s.indexOf('mong') >= 0) return 'mong';
     if (s.indexOf('tum') >= 0) return 'tum';
     return 'thicong';
+  }
+
+  /* ---------------- Tiến độ thi công + thông báo kiểm tra ---------------- */
+  // p.progress (tab "Tiến độ thi công"): { ham, mong, t1…t6, tum, hoanthien, sudung: 'dd/mm/yyyy' } = ngày đầu tiên thấy hiện trạng đó.
+  // Mốc (anh chốt 15/12): lần 1 khi chuyển sang Thi công móng; lần 2 khi thi công tầng 3 (dưới 3 tầng: khi thi công tum);
+  // lần 3 khi chuyển sang Hoàn thiện. Ngày kiểm tra xem henOf (anh chốt 16/12).
+  // Thông báo phải trình ký chậm nhất trước ngày kiểm tra 1 ngày.
+  const gioKT = () => (state.tb && state.tb.gio) || '8h30 đến 11h30';
+  const THU = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+  const fmtD = t => { const d = new Date(t); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  const isDate = s => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(s || '').trim());
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const thuOf = date => isDate(date) ? THU[new Date(dateValue(date)).getDay()] : '';
+  /** Hiện trạng → mốc tiến độ ('' nếu không phải mốc: Chưa thi công, phá dỡ, dừng thi công, tầng lửng…). */
+  function mocOf(status) {
+    const s = norm(status).replace(/\s+/g, ' ').trim();
+    if (!s || /chua thi cong|pha do|thao do/.test(s) || (s.indexOf('dung') >= 0 && s.indexOf('su dung') < 0)) return '';
+    if (/dua vao su dung|hoan thanh|^xong$/.test(s)) return 'sudung';
+    if (s.indexOf('hoan thien') >= 0) return 'hoanthien';
+    if (s.indexOf('tum') >= 0) return 'tum';
+    if (s.indexOf('ham') >= 0) return 'ham';
+    if (s.indexOf('mong') >= 0) return 'mong';
+    const m = s.match(/\bt(?:ang )?(\d+)\b/);
+    return m ? 't' + (+m[1]) : '';
+  }
+  /** Thứ tự mốc: hầm 0, móng 1, T1 = 2 … T6 = 7, tum 50, hoàn thiện 60, đưa vào sử dụng 70. */
+  const mocRank = k => k === 'ham' ? 0 : k === 'mong' ? 1 : /^t\d+$/.test(k) ? 1 + +k.slice(1) : k === 'tum' ? 50 : k === 'hoanthien' ? 60 : k === 'sudung' ? 70 : -1;
+  /** Thứ Bảy, Chủ nhật, ngày lễ (danh sách ở máy chủ): văn phòng nghỉ, không tạo / trình ký / hẹn kiểm tra. */
+  const ngayNghi = d => d.getDay() === 0 || d.getDay() === 6 || ((state.tb && state.tb.nghiLe) || []).indexOf(fmtD(d.getTime())) >= 0;
+  /** Ngày tạo thông báo: ngày đạt mốc (ra muộn thì hôm nay); rơi vào ngày nghỉ thì là ngày làm việc kế tiếp (máy chủ tạo file sáng hôm đó). */
+  function ngayTao(date) {
+    const d = new Date(Math.max(dateValue(date) || 0, today0()));
+    while (ngayNghi(d)) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  /** Ngày kiểm tra (anh chốt 16/12): sau 2 ngày; rơi vào ngày nghỉ thì sang ngày làm việc thứ hai sau đó
+      (thứ Năm, thứ Sáu → thứ Ba tuần sau). Luôn còn ít nhất 1 ngày làm việc để trình ký. Giống henOf_ ở ThongBao.gs. */
+  function henOf(date) {
+    const d = ngayTao(date);
+    d.setDate(d.getDate() + 2);
+    if (ngayNghi(d)) {
+      while (ngayNghi(d)) d.setDate(d.getDate() + 1);
+      d.setDate(d.getDate() + 1);
+      while (ngayNghi(d)) d.setDate(d.getDate() + 1);
+    }
+    return fmtD(d);
+  }
+  /** Hạn trình ký: ngày làm việc gần nhất trước ngày kiểm tra (anh dặn 16/12). */
+  function hanTrinh(hen) {
+    if (!isDate(hen)) return '';
+    const d = new Date(dateValue(hen));
+    do d.setDate(d.getDate() - 1); while (ngayNghi(d));
+    return fmtD(d);
+  }
+  /** Ba lần kiểm tra: mốc và ngày đạt mốc (theo tab Tiến độ thi công), biên bản đã có (cột BB trong file). */
+  function inspPlan(p) {
+    const pr = Object.assign({}, p.progress || {});
+    const cur = mocOf(p.status);
+    if (cur && !pr[cur]) pr[cur] = '?';   // đã ở mốc này nhưng chưa ghi ngày (công trình có từ trước khi có tab Tiến độ)
+    const sc = parseScale(p.scale);
+    const few = !sc.manual && sc.n > 0 && sc.n < 3;   // dưới 3 tầng: lần 2 là khi thi công tum
+    const first = ok => {   // mốc sớm nhất thỏa điều kiện (công trình nhảy cóc, vd móng → T2, vẫn tính)
+      let hit = null;
+      Object.keys(pr).forEach(k => {
+        if (!pr[k] || !ok(mocRank(k))) return;
+        const t = dateValue(pr[k]) || Infinity;
+        if (!hit || t < hit.t) hit = { t, key: k, date: isDate(pr[k]) ? pr[k] : '' };
+      });
+      return hit;
+    };
+    return [
+      { lan: 1, moc: 'Thi công móng', hit: first(r => r >= 1) },
+      { lan: 2, moc: few ? 'Thi công tum' : 'Thi công tầng 3', hit: first(r => few ? r >= 50 : r >= 4) },
+      { lan: 3, moc: 'Hoàn thiện', hit: first(r => r >= 60) }
+    ].map((d, i) => {
+      const c = (p.checks && p.checks[i]) || {};
+      return Object.assign(d, { bb: isDate(c.bb) ? c.bb.trim() : '', hen: henOf(d.hit && d.hit.date), gio: gioKT() });
+    });
+  }
+  /** Hiện trạng mới đạt mốc nào thì ghi ngày vào tiến độ (máy chủ ghi vào tab "Tiến độ thi công"; ô đã có thì giữ). */
+  function noteProgress(p, status, t) {
+    const k = mocOf(status);
+    if (!k) return;
+    p.progress = p.progress || {};
+    if (!p.progress[k]) p.progress[k] = fmtD(t || Date.now());
+  }
+
+  /* In thông báo kiểm tra (mẫu "Thông báo kiểm tra hoạt động xây dựng Phòng HT-ĐTMT", 1 trang A4).
+     Chữ nền vàng là phần tự điền (không in màu vàng); bấm vào bất kỳ đoạn nào để sửa tay trước khi in. */
+  function cdtOf(p) {
+    const pre = (t, n) => n ? (/^(công ty|cty)/i.test(n) ? n : t + ' ' + n) : '';
+    return p.ong != null || p.ba != null
+      ? [pre('Ông', p.ong), pre('Bà', p.ba)].filter(Boolean).join(' và ')
+      : String(p.owner || '').split(' – ').filter(Boolean).join(' và ');
+  }
+  /** Địa chỉ công trình như mẫu: bỏ phần "phường Vĩnh Tuy…" nếu file đã ghi (mẫu tự thêm), "Số" viết thường. */
+  const placeOf = p => String(p.address || '').trim().replace(/[.,\s]+$/, '').replace(/,?\s*(phường|p\.)\s*vĩnh tuy.*$/i, '').replace(/^Số(?=\s)/, 'số');
+  /** Thư mục Dropbox của công trình: 11. Thông báo / <năm khởi công> / <STT>. <chủ đầu tư> - <địa chỉ> (anh chốt 16/12). */
+  function tbFolder(p) {
+    const name = [p.ong, p.ba].filter(Boolean).join(' và ') || String(p.owner || '').split(' – ').join(' và ');
+    const sach = s => String(s).replace(/[\\/]/g, '-').replace(/[:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');   // như sach_ ở máy chủ
+    return '11. Thông báo/' + (p.year || String(p.id).slice(0, 4)) + '/' + sach(p.stt + '. ' + name + ' - ' + placeOf(p));
+  }
+  const tbFile = (lan, hen, draft) => 'TB lần ' + lan + ' - KT ' + String(hen).replace(/\//g, '.') + (draft ? ' (nháp)' : '') + '.docx';
+  function noticeHtml(p, it) {
+    const ed = 'contenteditable="true" spellcheck="false"';
+    const F = (k, v) => '<span class="auto' + (v ? '' : ' empty') + '" data-f="' + k + '">' + (v ? esc(v) : '……') + '</span>';
+    const cdt = cdtOf(p);
+    const cty = /^(công ty|cty)/i.test(cdt);
+    const place = placeOf(p);
+    const home = String(p.ownerAddress || '').trim().replace(/[.\s]+$/, '');
+    const year = String(new Date().getFullYear());
+    return '<div class="thd"><div><div>UBND PHƯỜNG VĨNH TUY</div><div class="b">PHÒNG HẠ TẦNG - ĐÔ THỊ VÀ MÔI TRƯỜNG</div><i class="rule" style="width:42%"></i>' +
+        '<div class="no" ' + ed + '>Số:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/TB-HTĐT&amp;MT</div></div>' +
+        '<div><div class="b big">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div><div class="b big">Độc lập - Tự do - Hạnh phúc</div><i class="rule" style="width:46%"></i>' +
+        '<div class="dt" ' + ed + '>Vĩnh Tuy, ngày&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;tháng&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;năm ' + year + '</div></div></div>' +
+      '<div class="ttitle" ' + ed + '>THÔNG BÁO (LẦN <span class="auto" data-f="lan">' + it.lan + '</span>)<br>Về việc kiểm tra hoạt động xây dựng<i class="rule"></i></div>' +
+      '<p class="to" ' + ed + '>Kính gửi: ' + F('cdt', cdt) + '</p>' +
+      '<p class="to" ' + ed + '>Địa chỉ: ' + F('home', home) + '.</p>' +
+      '<div class="gap"></div>' +
+      '<p class="tight" ' + ed + '>Thực hiện nhiệm vụ quản lý Nhà nước trên địa bàn phường Vĩnh Tuy, để đảm bảo công tác quản lý trật tự xây dựng, Phòng Hạ tầng - Đô thị và Môi trường phường Vĩnh Tuy thông báo về việc kiểm tra công trình xây dựng trên địa bàn phường như sau:</p>' +
+      '<p ' + ed + '>Đoàn kiểm tra tổ chức kiểm tra hoạt động xây dựng công trình của ' + (cty ? '' : 'hộ gia đình, cá nhân ') + F('cdt', cdt) + ' tại địa chỉ ' + F('place', place) + ', phường Vĩnh Tuy, thành phố Hà Nội.</p>' +
+      '<p class="b" ' + ed + '>1. Thành phần Đoàn kiểm tra:</p>' +
+      '<p ' + ed + '>- Đại diện Lãnh đạo Phòng Hạ tầng - Đô thị và Môi trường phường Vĩnh Tuy.</p>' +
+      '<p ' + ed + '>- Chuyên viên Phòng Hạ tầng - Đô thị và Môi trường phường Vĩnh Tuy.</p>' +
+      '<p class="b" ' + ed + '>2. Nội dung kiểm tra:</p>' +
+      '<p ' + ed + '>Kiểm tra việc thực hiện xây dựng theo Giấy phép xây dựng: Số ' + F('gpxd', p.gpxd) + ' ngày ' + F('gpxdDate', p.gpxdDate) + ' do ' + F('coquan', (state.tb && state.tb.coQuan) || 'UBND phường Vĩnh Tuy') + ' cấp và các nội dung khác có liên quan.</p>' +
+      '<p ' + ed + '><b>3. Thời gian kiểm tra:</b> ' + F('gio', it.gio) + ' ngày ' + F('hen', it.hen) + ' (' + F('thu', thuOf(it.hen)) + ')</p>' +
+      '<p ' + ed + '><b>4. Địa điểm kiểm tra:</b> ' + F('place', place) + ', phường Vĩnh Tuy, TP Hà Nội.</p>' +
+      '<p ' + ed + '>Phòng Hạ tầng - Đô thị và Môi trường phường Vĩnh Tuy đề nghị Chủ đầu tư có mặt để làm việc với đoàn kiểm tra theo thời gian, địa điểm nêu trên và chuẩn bị đầy đủ hồ sơ pháp lý liên quan đến nội dung kiểm tra, phối hợp tạo điều kiện Đoàn kiểm tra hoàn thành nhiệm vụ.</p>' +
+      '<p ' + ed + '>Phòng Hạ tầng - Đô thị và Môi trường phường Vĩnh Tuy trân trọng thông báo./.</p>' +
+      '<p class="note" ' + ed + '>' + esc((state.tb && state.tb.lienHe) || '(Mọi ý kiến liên hệ chuyên viên phòng Hạ tầng – Đô thị và Môi trường: Đ/c …… – ĐT: ……)') + '</p>' +   // số điện thoại để ở máy chủ (repo công khai)
+      '<div class="tfoot"><div class="recv" ' + ed + '><b>Nơi nhận:</b><div>- Như trên;</div><div>- Đ/c PCT Lê Hoàng Đức; (để b/c)</div><div>- Phòng Hạ tầng - Đô thị và Môi trường;</div><div>- Lưu: VT./.</div></div>' +
+        '<div class="sign"><div>KT. TRƯỞNG PHÒNG</div><div>PHÓ TRƯỞNG PHÒNG</div><div class="name" ' + ed + '>Vũ Huy Khiêm</div></div></div>';
+  }
+  /** Thông báo luôn vừa 1 tờ A4: nội dung dài thì khít chữ một chút (như mẫu Word), rồi thu khoảng cách đoạn, cuối cùng mới thu cỡ chữ (14 → 13pt). */
+  function fitTb() {
+    const p = $('printDoc').querySelector('.pd-paper.tbp');
+    if (!p || !p.getClientRects().length) return;
+    const t = p.style.transform; p.style.transform = 'none';
+    const fits = () => p.lastElementChild.getBoundingClientRect().bottom <= p.getBoundingClientRect().bottom - parseFloat(getComputedStyle(p).paddingBottom) + 0.5;
+    p.style.removeProperty('--tb-gap'); p.style.letterSpacing = ''; p.style.fontSize = ''; p.style.lineHeight = '';
+    for (let l = -0.1; l >= -0.3 && !fits(); l -= 0.1) p.style.letterSpacing = l.toFixed(1) + 'pt';
+    for (let g = 1.5; g >= 0 && !fits(); g -= 0.25) p.style.setProperty('--tb-gap', g + 'pt');
+    for (let f = 13.5; f >= 13 && !fits(); f -= 0.5) { p.style.fontSize = f + 'pt'; p.style.lineHeight = (f + 4) + 'pt'; }
+    p.style.transform = t;
+  }
+  /** Mở bản xem trước thông báo kiểm tra: mặc định lần đầu tiên chưa có biên bản. */
+  function openNotice(id) {
+    const p = state.byId[id]; if (!p) return;
+    const plan = inspPlan(p);
+    const it = plan.find(x => !x.bb && x.hit) || plan.find(x => !x.bb) || plan[2];
+    const el = $('printDoc');
+    el.setAttribute('aria-label', 'In thông báo kiểm tra');
+    el.innerHTML =
+      '<div class="pd-bar"><button type="button" class="icon-btn" data-close aria-label="Đóng"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+        '<span class="pd-title">Thông báo kiểm tra · <span class="num">' + esc(p.id) + '</span></span>' +
+        '<label class="pd-ctl">Lần<select id="tbLan">' + [1, 2, 3].map(n => '<option value="' + n + '"' + (n === it.lan ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+        '<label class="pd-ctl">Ngày kiểm tra<input type="date" id="tbHen" value="' + isoDate(dateValue(it.hen)) + '"></label>' +
+        '<label class="pd-ctl">Giờ<input type="text" id="tbGio" value="' + esc(it.gio) + '" spellcheck="false"></label>' +
+        '<span class="pd-due" id="tbDue"></span>' +
+        (state.user && state.user.role === 'admin' ? '<button type="button" class="btn" data-dropbox>Tạo file nháp Dropbox</button>' : '') +
+        '<button type="button" class="btn primary" data-print>' + ICON.print + 'In</button></div>' +
+      '<div class="pd-scroll"><div class="pd-paper tbp">' + noticeHtml(p, it) + '</div></div>';
+    el.hidden = false;
+    document.documentElement.classList.add('in-ho-so');
+    printPage('size: A4 portrait; margin: 0;');
+    const paper = el.querySelector('.tbp');
+    const setF = (k, v) => paper.querySelectorAll('[data-f="' + k + '"]').forEach(s => { s.textContent = v || '……'; s.classList.toggle('empty', !v); });
+    const val = () => ({ lan: +$('tbLan').value, hen: $('tbHen').value ? fmtD(new Date($('tbHen').value + 'T00:00').getTime()) : '', gio: $('tbGio').value.trim() });
+    const due = () => { const h = hanTrinh(val().hen); $('tbDue').textContent = h ? 'Trình ký trước ' + h : ''; };
+    $('tbLan').onchange = () => {   // đổi lần: lấy ngày gợi ý của lần đó
+      const x = inspPlan(p)[+$('tbLan').value - 1];
+      $('tbHen').value = isoDate(dateValue(x.hen));
+      setF('lan', String(x.lan)); setF('hen', x.hen); setF('thu', thuOf(x.hen)); due(); fitTb();
+    };
+    $('tbHen').onchange = () => { const v = val(); setF('hen', v.hen); setF('thu', thuOf(v.hen)); due(); fitTb(); };
+    $('tbGio').oninput = () => setF('gio', val().gio);
+    due();
+    el.querySelector('[data-close]').onclick = closeCover;
+    if (el.querySelector('[data-dropbox]')) el.querySelector('[data-dropbox]').onclick = () => {
+      const v = val();
+      if (!v.hen) { toast('Chọn ngày kiểm tra trước.', 2400); return; }
+      // Máy chủ tạo file từ mẫu với các ô vàng như trên (chữ sửa tay trên màn hình không đi theo), lưu vào thư mục công trình
+      call('apiMakeNotice', { id: p.id, lan: v.lan, hen: v.hen, gio: v.gio })
+        .then(res => toast('Đã tạo ' + ((res && res.file) || tbFolder(p) + '/' + tbFile(v.lan, v.hen, true)), 4200, true))
+        .catch(err => { const m = String(err && err.message || err); toast('Chưa tạo được file: ' + (/Không có chức năng|ThongBao\.gs/.test(m) ? 'máy chủ chưa có bản mới (anh dán ThongBao.gs, tạo Phiên bản mới).' : m), 4500); });
+    };
+    el.querySelector('[data-print]').onclick = () => {
+      const t = document.title;
+      document.title = 'TB kiem tra lan ' + val().lan + ' ' + p.id;   // tên file PDF gợi ý
+      const go = () => { window.print(); setTimeout(() => { document.title = t; }, 1000); };
+      document.fonts && document.fonts.ready ? document.fonts.ready.then(go) : go();
+    };
+    fitTb();
+    paper.addEventListener('input', fitTb);
+    document.fonts && document.fonts.ready.then(fitTb);
+    fitCover();
+    back.sync();
   }
 
   /* ---------------- Khung chung ---------------- */
