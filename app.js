@@ -1271,6 +1271,8 @@
     // (như máy chủ: bỏ qua lần đã có TB/BB trong file, hoặc đã có lần sau)
     const done = i => [0, 1, 2].some(j => j >= i && p.checks && p.checks[j] && (p.checks[j].tb || p.checks[j].bb));
     const hit = inspPlan(p).find((x, i) => x.hit && !before[i] && !done(i));
+    // Sửa hiện trạng lùi lại: máy chủ xóa nháp của lần không còn đạt mốc (trừ lần đã có TB/BB hoặc đã trình ký)
+    const bo = inspPlan(p).filter((x, i) => !x.hit && before[i] && !done(i)).map(x => x.lan);
     closeStatus();
     refresh(); updateNear();
     if (isOpen($('detail')) && state.selected === p.id) openDetail(p.id);
@@ -1278,6 +1280,7 @@
     const nghi = ngayNghi(new Date()), tao = fmtD(ngayTao('').getTime());
     if (hit && nghi) toast('Đã cập nhật: ' + status + '. Đạt mốc kiểm tra lần ' + hit.lan + ': thông báo nháp sẽ được tạo sáng ' + thuOf(tao) + ' ' + tao + ', kiểm tra ' + thuOf(hit.hen) + ' ' + hit.hen + '.', 5200, true);
     else if (hit) toast('Đã cập nhật: ' + status + '. Đạt mốc kiểm tra lần ' + hit.lan + ': đã tạo thông báo nháp, kiểm tra ' + thuOf(hit.hen) + ' ' + hit.hen + ', trình ký trước ' + hanTrinh(hit.hen) + '.', 5200, true);
+    else if (bo.length) toast('Đã cập nhật: ' + status + '. Bỏ mốc kiểm tra lần ' + bo.join(', ') + ': thông báo nháp của lần đó (nếu có) được xóa khỏi Dropbox.', 5200, true);
     else toast('Đã cập nhật: ' + status, 2200, true);
   }
   function applyPendingStatus(p, job) {
@@ -2720,6 +2723,13 @@
     const m = s.match(/\bt(?:ang )?(\d+)\b/);
     return m ? 't' + (+m[1]) : '';
   }
+  /** Hiện trạng lùi lại (sửa nhầm, anh chốt 16/12): bậc mốc mới, mốc cao hơn bị xóa. Chưa thi công / phá dỡ = -1;
+      Dừng thi công, chữ không phải mốc = null (giữ nguyên). Giống bacLui_ ở ThongBao.gs. */
+  function bacLui(status) {
+    if (/chua thi cong|pha do|thao do/.test(norm(status))) return -1;
+    const k = mocOf(status);
+    return k ? mocRank(k) : null;
+  }
   /** Thứ tự mốc: hầm 0, móng 1, T1 = 2 … T6 = 7, tum 50, hoàn thiện 60, đưa vào sử dụng 70. */
   const mocRank = k => k === 'ham' ? 0 : k === 'mong' ? 1 : /^t\d+$/.test(k) ? 1 + +k.slice(1) : k === 'tum' ? 50 : k === 'hoanthien' ? 60 : k === 'sudung' ? 70 : -1;
   /** Thứ Bảy, Chủ nhật, ngày lễ (danh sách ở máy chủ): văn phòng nghỉ, không tạo / trình ký / hẹn kiểm tra. */
@@ -2776,7 +2786,8 @@
   }
   /** Hiện trạng mới đạt mốc nào thì ghi ngày vào tiến độ (máy chủ ghi vào tab "Tiến độ thi công"; ô đã có thì giữ). */
   function noteProgress(p, status, t) {
-    const k = mocOf(status);
+    const k = mocOf(status), bac = bacLui(status);
+    if (bac != null && p.progress) Object.keys(p.progress).forEach(m => { if (mocRank(m) > bac) delete p.progress[m]; });
     if (!k) return;
     p.progress = p.progress || {};
     if (!p.progress[k]) p.progress[k] = fmtD(t || Date.now());
