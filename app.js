@@ -2798,7 +2798,8 @@
     const sach = s => String(s).replace(/[\\/]/g, '-').replace(/[:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');   // như sach_ ở máy chủ
     return '11. Thông báo/' + (p.year || String(p.id).slice(0, 4)) + '/' + sach(p.stt + '. ' + name + ' - ' + placeOf(p));
   }
-  const tbFile = (lan, hen, draft) => 'TB lần ' + lan + ' - KT ' + String(hen).replace(/\//g, '.') + (draft ? ' (nháp)' : '') + '.docx';
+  const tbFile = (lan, hen, draft, p) => { const n = p ? [p.ong, p.ba].filter(Boolean).join(' và ') || String(p.owner || '').split(' – ').join(' và ') : '';
+    return 'TB lần ' + lan + ' - KT ' + String(hen).replace(/\//g, '.') + (n ? ' - ' + n.replace(/[\\/:*?"<>|]/g, '') : '') + (draft ? ' (nháp)' : '') + '.docx'; };   // như tenFile_ ở máy chủ
   function noticeHtml(p, it) {
     const ed = 'contenteditable="true" spellcheck="false"';
     const F = (k, v) => '<span class="auto' + (v ? '' : ' empty') + '" data-f="' + k + '">' + (v ? esc(v) : '……') + '</span>';
@@ -2880,7 +2881,7 @@
       if (!v.hen) { toast('Chọn ngày kiểm tra trước.', 2400); return; }
       // Máy chủ tạo file từ mẫu với các ô vàng như trên (chữ sửa tay trên màn hình không đi theo), lưu vào thư mục công trình
       call('apiMakeNotice', { id: p.id, lan: v.lan, hen: v.hen, gio: v.gio })
-        .then(res => toast('Đã tạo ' + ((res && res.file) || tbFolder(p) + '/' + tbFile(v.lan, v.hen, true)), 4200, true))
+        .then(res => toast('Đã tạo ' + ((res && res.file) || tbFolder(p) + '/' + tbFile(v.lan, v.hen, true, p)), 4200, true))
         .catch(err => { const m = String(err && err.message || err); toast('Chưa tạo được file: ' + (/Không có chức năng|ThongBao\.gs/.test(m) ? 'máy chủ chưa có bản mới (anh dán ThongBao.gs, tạo Phiên bản mới).' : m), 4500); });
     };
     el.querySelector('[data-print]').onclick = () => {
