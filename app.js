@@ -2817,7 +2817,8 @@
     const cdt = cdtOf(p);
     const cty = /^(công ty|cty)/i.test(cdt);
     const place = placeOf(p);
-    const home = String(p.ownerAddress || '').trim().replace(/[.\s]+$/, '');
+    // Chưa có địa chỉ thường trú thì lấy địa chỉ công trình (anh dặn 17/12); giống giaTriTb_ ở ThongBao.gs
+    const home = String(p.ownerAddress || '').trim().replace(/[.\s]+$/, '') || (place ? place.charAt(0).toUpperCase() + place.slice(1) + ', phường Vĩnh Tuy, thành phố Hà Nội' : '');
     const year = String(new Date().getFullYear());
     return '<div class="thd"><div><div>UBND PHƯỜNG VĨNH TUY</div><div class="b">PHÒNG HẠ TẦNG - ĐÔ THỊ VÀ MÔI TRƯỜNG</div><i class="rule" style="width:42%"></i>' +
         '<div class="no" ' + ed + '>Số:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/TB-HTĐT&amp;MT</div></div>' +
