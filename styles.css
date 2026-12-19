@@ -785,7 +785,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 .tbp .thd .big { font-size: 14pt; }
 .tbp .thd .rule { display: block; height: 0; border-top: 1px solid #000; margin: 2px auto 0; }
 .tbp .thd .no { margin-top: 6pt; }
-.tbp .thd .dt { margin-top: 6pt; font-style: italic; font-weight: 700; }
+.tbp .thd .dt { margin-top: 6pt; font-style: italic; font-weight: 400; }   /* thể thức NĐ 30/2020: địa danh, ngày tháng in nghiêng, không đậm */
 .tbp .ttitle { margin: 18pt 0 10pt; text-align: center; font-weight: 700; line-height: 15pt; }
 .tbp .ttitle .rule { display: block; width: 32%; height: 0; border-top: 1px solid #000; margin: 3pt auto 0; }
 .tbp .to { margin: 0; text-indent: 15mm; text-align: justify; line-height: 1.15; padding: 1pt 0; }
