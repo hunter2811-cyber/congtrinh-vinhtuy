@@ -104,7 +104,7 @@ node /mnt/project-files/webapp/tools/build-demo.js <thư mục ra>
 ## Giao diện
 
 - **Điện thoại** (cán bộ dùng **iPhone Safari**, thường cài ra màn hình chính): chọn khu vực, tìm công trình, nút "Gần đây" (công trình trong 10 m), nút chụp ảnh hiện ngay bên ngoài, ảnh chụp lưu thẳng vào công trình; chỉ đường Google Maps trên thẻ khi có tọa độ (danh sách điện thoại không có nút chỉ đường). Thử kỹ trên Safari iOS (camera, GPS, PWA, chuyển trang đăng nhập).
-- **Máy tính** chủ yếu để xem và quản trị: danh sách theo cột có bộ lọc, popup bản đồ, hồ sơ, sửa hiện trạng/vị trí, Báo cáo tuần/tháng. Không có nút gọi, chỉ đường, chụp ảnh.
+- **Máy tính** chủ yếu để xem và quản trị: danh sách theo cột có bộ lọc, popup bản đồ, hồ sơ, sửa hiện trạng/vị trí, Báo cáo tuần/tháng. Không có nút gọi, chỉ đường, chụp ảnh. Có **Thêm ảnh** (hồ sơ, popup bản đồ, kéo thả, Ctrl+V): tải ảnh từ máy lên qua `apiUploadPhoto` + `apiSaveInspection` (không ghi hiện trạng, ghi chú "Tải từ máy tính"), đọc giờ chụp/GPS từ EXIF. Hồ sơ mở ngoài trang Bản đồ có nút **Bản đồ** ở thẻ Vị trí.
 - **In bìa hồ sơ và In BBKT chỉ hiện trên máy tính**, không trên điện thoại. Mẫu gốc: "Bìa hồ sơ 2026" và "BBKT phòng HTĐTNT lần 1" (`/mnt/project-files/webapp/mau-in/`). BBKT luôn đúng 2 trang A4, "Hiện trạng kiểm tra" ở đầu trang 2; giữ cơ chế tự co (`fitBbkt`).
 - In: đặt khổ giấy bằng `printPage(css)` lúc in. **Không dùng `@page` có tên** (từng gây trang trắng đầu trên Chrome).
 - Lưu hiện trạng là lưu ngầm: đóng bảng ngay, hàng chờ `outbox` trong localStorage, tự thử lại khi mất mạng.

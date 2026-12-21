@@ -40,6 +40,7 @@
     cam: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
     dir: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 14.2v-2.4a1 1 0 0 1 1-1h4.3M12.8 8.8l1.9 2-1.9 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     pin: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 14.5v3.5A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     print: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5v-7.5h15V17H17M7 13.5h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -171,6 +172,7 @@
       if (!$('viewer').hidden) return closeViewer;
       if (!$('printDoc').hidden) return closeCover;
       if (isOpen($('stSheet'))) return closeStatus;
+      if (isOpen($('upSheet'))) return closeUpload;
       if (locEd) return closeLocEdit;
       if (isOpen($('near'))) return closeNear;
       if (isOpen($('inspect'))) return closeInspect;
@@ -1256,7 +1258,7 @@
     if (stFor && stFor.busy) return;
     stFor = null; closePanel($('stSheet')); $('scrim').hidden = true;
   }
-  $('scrim').onclick = closeStatus;
+  $('scrim').onclick = () => { if (isOpen($('upSheet'))) closeUpload(); else closeStatus(); };
 
   /** Bấm Lưu: đóng bảng ngay, hiện trạng đổi trên máy liền, việc gửi lên máy chủ chạy ngầm (xem outbox). */
   function saveStatus() {
@@ -1943,9 +1945,10 @@
         '<div class="hint">' + esc(p.loc.source) + (p.loc.acc ? ' · sai số ±' + p.loc.acc + ' m' : '') + (p.loc.at ? ' · ' + esc(p.loc.at) : '') + (p.loc.by && p.loc.by !== 'Hệ thống' ? ' · ' + esc(p.loc.by) : '') + '</div>'
       : '<div>Chưa có vị trí.</div><div class="hint">' + (p.locDeleted ? 'Đã xóa vị trí lúc ' + esc(p.locDeleted.at) + (p.locDeleted.by ? ' bởi ' + esc(p.locDeleted.by) : '') + '. ' : '') + 'Đến công trình rồi bấm Kiểm tra hiện trường để lấy vị trí GPS.</div>';
     // Sửa / xóa vị trí: chỉ quản trị, chỉ trên máy tính (bản đồ nằm cạnh hồ sơ)
+    const mapBtn = p.loc && app.dataset.page !== 'map' ? '<button type="button" class="btn sm desk-only" data-locmap title="Xem trên bản đồ">' + ICON.pin + 'Bản đồ</button>' : '';
     const locActs = admin && state.engine && state.engine.editStart
-      ? '<div class="loc-acts"><button type="button" class="btn sm" data-locedit>' + (p.loc ? 'Sửa vị trí' : 'Đặt vị trí') + '</button>' +
-        (p.loc ? '<button type="button" class="btn sm danger" data-locdel>Xóa vị trí</button>' : '') + '</div>' : '';
+      ? '<div class="loc-acts">' + mapBtn + '<button type="button" class="btn sm" data-locedit>' + (p.loc ? 'Sửa vị trí' : 'Đặt vị trí') + '</button>' +
+        (p.loc ? '<button type="button" class="btn sm danger" data-locdel>Xóa vị trí</button>' : '') + '</div>' : mapBtn ? '<div class="loc-acts">' + mapBtn + '</div>' : '';
     el.innerHTML =
       '<div class="sheet-head"><button type="button" class="icon-btn" data-close aria-label="Đóng hồ sơ"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '<span class="crumb">Hồ sơ công trình · <span class="num">' + esc(p.id) + '</span></span></div>' +
@@ -1957,7 +1960,7 @@
           '<a class="btn big" href="' + dirUrl(p) + '" target="_blank" rel="noopener">' + ICON.dir + 'Chỉ đường</a>' +
           (p.phone ? '<a class="btn big" href="tel:' + esc(p.phone.split(/\s|\n/)[0].replace(/[^\d+]/g, '')) + '">Gọi chủ đầu tư</a>' : '<span></span>') + '</div>' +
         '<div class="d-print"><button type="button" class="btn" data-cover>' + ICON.print + 'In bìa hồ sơ</button><button type="button" class="btn" data-bbkt>' + ICON.print + 'In BBKT</button><button type="button" class="btn" data-notice>' + ICON.print + 'In thông báo kiểm tra</button></div>' +
-        '<div class="card"><div class="card-head"><h2>Hiện trạng</h2><button type="button" class="btn small status-edit" data-status>' + ICON.status + 'Cập nhật</button></div>' + (ph ? '<div class="st-row"><button type="button" class="st-thumb" aria-label="Xem ảnh gần nhất cỡ lớn"><span class="zoom" aria-hidden="true">' + ICON.expand + '</span></button><div>' : '') +
+        '<div class="card"><div class="card-head"><h2>Hiện trạng</h2><div class="card-acts"><button type="button" class="btn small desk-only" data-upload>' + ICON.upload + 'Thêm ảnh</button><button type="button" class="btn small status-edit" data-status>' + ICON.status + 'Cập nhật</button></div></div>' + (ph ? '<div class="st-row"><button type="button" class="st-thumb" aria-label="Xem ảnh gần nhất cỡ lớn"><span class="zoom" aria-hidden="true">' + ICON.expand + '</span></button><div>' : '') +
           '<div class="status-now">' + esc(p.status || '—') + '</div><div class="status-src">' + src + '</div>' +
           (ph ? '<div class="status-src">Ảnh gần nhất ' + esc(ph.at) + '. Bấm vào ảnh để xem lớn.</div></div></div>' : '') + '</div>' +
         '<div class="card"><div class="card-head"><h2>Vị trí</h2>' + locActs + '</div>' + loc + '</div>' +
@@ -1982,11 +1985,14 @@
     el.querySelector('[data-close]').onclick = closeDetail;
     el.querySelector('[data-inspect]').onclick = () => openInspect(p.id, { camera: true });
     el.querySelector('.status-edit').onclick = () => openStatus(p.id);
+    el.querySelector('[data-upload]').onclick = () => openUpload(p.id);
     el.querySelector('[data-cover]').onclick = () => openCover(p.id);
     el.querySelector('[data-bbkt]').onclick = () => openCover(p.id, 'bbkt');
     el.querySelector('[data-notice]').onclick = () => openNotice(p.id);
     const le = el.querySelector('[data-locedit]'), ld = el.querySelector('[data-locdel]');
     if (le) le.onclick = () => openLocEdit(p.id);
+    const lm = el.querySelector('[data-locmap]');
+    if (lm) lm.onclick = () => showOnMap(p.id);
     if (ld) ld.onclick = () => askDeleteLoc(p.id);
     if (ph) {
       const b = el.querySelector('.st-thumb');
@@ -2271,7 +2277,7 @@
       const box = $('histBox'); if (!box || state.selected !== id) return;
       if (!items.length) { box.innerHTML = '<div class="hint">Chưa có lần kiểm tra nào qua app.</div>'; return; }
       box.innerHTML = '<ul class="hist">' + items.map((h, i) =>
-        '<li><div class="hist-top"><b>' + esc(h.status || 'Không ghi hiện trạng') + '</b><span class="hist-who num">' + esc(h.at) + '</span></div>' +
+        '<li><div class="hist-top"><b>' + esc(h.status || (/^Tải từ máy tính/.test(h.note || '') ? 'Thêm ảnh từ máy tính' : 'Không ghi hiện trạng')) + '</b><span class="hist-who num">' + esc(h.at) + '</span></div>' +
         '<div class="hist-who">' + esc(h.by) + (h.movedPin ? ' · đã cập nhật vị trí' : '') + (h.acc ? ' · GPS ±' + h.acc + ' m' : '') + '</div>' +
         (h.note ? '<div class="hist-note">' + esc(h.note) + '</div>' : '') +
         (h.photoIds.length ? '<div class="thumbs" data-photos="' + esc(h.photoIds.join(',')) + '" id="ph' + i + '"></div><button type="button" class="textbtn" data-load="ph' + i + '">Xem ' + h.photoIds.length + ' ảnh</button>' +
@@ -2446,7 +2452,7 @@
           row('Quy mô', esc(p.scale)) +
           row('Ngày thi công', '<span class="num">' + esc(p.start || '—') + '</span>') +
         '</dl>' +
-        '<button type="button" class="btn small mpop-more">Mở hồ sơ đầy đủ</button>' +
+        '<div class="mpop-btns"><button type="button" class="btn small mpop-more">Mở hồ sơ đầy đủ</button><button type="button" class="btn small mpop-add" title="Thêm ảnh từ máy tính" aria-label="Thêm ảnh từ máy tính">' + ICON.upload + '</button></div>' +
       '</div>' +
       (ph ? '<button type="button" class="mpop-photo loading" aria-label="Xem ảnh gần nhất cỡ lớn"><span class="mpop-badge num">' + esc(ph.at.slice(0, 5)) + (ph.n > 1 ? ' · ' + ph.n + ' ảnh' : '') + '</span></button>' : '') +
       '<button type="button" class="mpop-x" aria-label="Đóng">' + ICON.close + '</button>';
@@ -2459,6 +2465,7 @@
     el.querySelector('.mpop-x').onclick = hidePop;
     el.querySelector('.mpop-upd').onclick = () => openStatus(p.id);
     el.querySelector('.mpop-more').onclick = () => { hidePop(); openDetail(p.id); };
+    el.querySelector('.mpop-add').onclick = () => openUpload(p.id);
     if (!ph) return;
     const box = el.querySelector('.mpop-photo');
     box.onclick = () => openPhoto(ph.id, box.dataset.src);
@@ -2493,6 +2500,225 @@
     const pt = state.engine.point(p.loc), r = state.engine.rad ? state.engine.rad(p) : 12;
     el.style.left = Math.round(pt.x + r + 2 + 7 + 7) + 'px';   // bán kính + nửa viền + khoảng hở 7 px + mũi tên 7 px
     el.style.top = Math.round(pt.y - el.offsetHeight / 2) + 'px';
+  }
+
+  /* ---------------- Thêm ảnh từ máy tính ----------------
+   * Chỉ hiện trên máy tính (nút ở hồ sơ và popup bản đồ, hoặc kéo ảnh thả vào hồ sơ / popup).
+   * Dùng lại đúng đường lưu ảnh của Kiểm tra hiện trường: apiUploadPhoto từng ảnh rồi apiSaveInspection
+   * (không ghi hiện trạng, không đổi vị trí), nên máy chủ không phải sửa gì.
+   * Ngày giờ chụp và tọa độ đọc từ EXIF của ảnh; ảnh không có EXIF thì dùng ngày của tệp.
+   */
+  const UP_MAX = 30, UP_MB = 40;
+  let up = null;
+
+  function openUpload(id, files) {
+    const p = state.byId[id]; if (!p) return;
+    if (up && up.busy) return;
+    if (up && up.id !== id) dropUpload();
+    if (!up) up = { id, items: [], uploaded: {}, busy: false };
+    const el = $('upSheet');
+    el.innerHTML =
+      '<div class="st-head"><div><b id="upTitle">Thêm ảnh hiện trường</b><span>' + esc(p.id + ' · ' + p.owner + ' · ' + p.address) + '</span></div>' +
+      '<button type="button" class="icon-btn" data-close aria-label="Đóng">' + ICON.close + '</button></div>' +
+      '<div class="up-drop" id="upDrop" role="button" tabindex="0" aria-label="Chọn ảnh từ máy tính">' + ICON.upload.replace(/18/g, '26') +
+        '<b>Kéo ảnh vào đây hoặc bấm để chọn ảnh</b><span>Có thể dán ảnh vừa sao chép (Zalo, Ảnh chụp màn hình) bằng <kbd>Ctrl</kbd> + <kbd>V</kbd></span></div>' +
+      '<input type="file" id="upFile" accept="image/*" multiple hidden>' +
+      '<div id="upList"></div>' +
+      '<label class="check" style="margin-top:0"><input type="checkbox" id="upStamp" checked><span>Đóng dấu ngày giờ chụp lên ảnh (kèm tọa độ nếu ảnh có lưu vị trí)</span></label>' +
+      '<div class="field" style="margin:0"><label for="upNote">Ghi chú (không bắt buộc)</label><input class="input" id="upNote" autocomplete="off" spellcheck="false" placeholder="Ví dụ: ảnh cán bộ gửi qua Zalo ngày 18/12"></div>' +
+      '<div class="up-foot"><div class="progress" id="upProg" hidden></div><button type="button" class="btn primary big block" id="upSave" disabled>Chọn ảnh để tải lên</button></div>';
+    if (!isOpen(el)) { $('scrim').hidden = false; openPanel(el); }
+    el.querySelector('[data-close]').onclick = closeUpload;
+    const drop = $('upDrop'), input = $('upFile');
+    drop.onclick = () => input.click();
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } };
+    input.onchange = () => { upAdd(input.files); input.value = ''; };
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = e => { e.preventDefault(); e.stopPropagation(); drop.classList.remove('over'); upAdd(e.dataTransfer.files); };
+    $('upSave').onclick = saveUpload;
+    upRender();
+    if (files && files.length) upAdd(files);
+  }
+  function dropUpload() {
+    if (up) up.items.forEach(it => URL.revokeObjectURL(it.url));
+    up = null;
+  }
+  function closeUpload() {
+    if (up && up.busy) return;
+    dropUpload();
+    closePanel($('upSheet')); $('scrim').hidden = true;
+  }
+
+  /** Thêm ảnh vào danh sách chờ: bỏ tệp không phải ảnh / quá lớn, đọc EXIF, xếp theo giờ chụp (ảnh mới nhất cuối cùng = ảnh đại diện). */
+  function upAdd(list) {
+    if (!up) return;
+    const files = Array.from(list || []);
+    const imgs = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || ''));
+    let skipped = files.length - imgs.length;
+    const room = UP_MAX - up.items.length;
+    const take = imgs.filter(f => f.size <= UP_MB * 1048576).slice(0, Math.max(0, room));
+    skipped += imgs.length - take.length;
+    if (skipped) toast(skipped + ' tệp không được thêm (không phải ảnh, lớn hơn ' + UP_MB + ' MB hoặc quá ' + UP_MAX + ' ảnh một lần).', 3600);
+    if (!take.length) return;
+    Promise.all(take.map(f => readExif(f).then(x => ({
+      file: f, url: URL.createObjectURL(f), exif: !!x.t, t: x.t || new Date(f.lastModified || Date.now()),
+      gps: x.lat != null ? { lat: x.lat, lng: x.lng } : null
+    })))).then(items => {
+      if (!up) { items.forEach(it => URL.revokeObjectURL(it.url)); return; }
+      up.items = up.items.concat(items).sort((a, b) => a.t - b.t);
+      up.uploaded = {};   // thứ tự đổi: đánh số lại từ đầu (ảnh đã tải xong thì vẫn giữ theo tệp)
+      upRender();
+    });
+  }
+  function upRender() {
+    const box = $('upList'); if (!box || !up) return;
+    const n = up.items.length;
+    box.innerHTML = n ? '<div class="up-sum"><span>' + n + ' ảnh · xếp theo giờ chụp, ảnh cuối làm ảnh đại diện</span>' +
+        '<button type="button" class="textbtn" data-clear>Bỏ hết</button></div>' +
+      '<div class="up-grid">' + up.items.map((it, i) =>
+        '<div class="up-item"><div class="thumb' + (it.done ? ' done' : '') + (it.bad ? ' bad' : '') + '"><img alt="Ảnh ' + (i + 1) + '" src="' + it.url + '">' +
+          (up.busy || it.done ? '' : '<button type="button" class="x" data-rm="' + i + '" aria-label="Bỏ ảnh ' + (i + 1) + '">×</button>') + '</div>' +
+        '<div class="up-cap' + (it.exif ? ' exif' : '') + '"><span class="num">' + stampNow(it.t) + '</span><small>' +
+          (it.exif ? 'Giờ trong ảnh' + (it.gps ? ' · <span class="gps">có vị trí</span>' : '') : 'Ngày của tệp') + '</small></div></div>').join('') + '</div>' : '';
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.rm; URL.revokeObjectURL(up.items[i].url); up.items.splice(i, 1); upRender();
+    });
+    const c = box.querySelector('[data-clear]');
+    if (c) c.onclick = () => { up.items.filter(it => !it.done).forEach(it => URL.revokeObjectURL(it.url)); up.items = up.items.filter(it => it.done); upRender(); };
+    const save = $('upSave');
+    const left = up.items.filter(it => !it.done).length;
+    save.disabled = up.busy || !left;
+    save.textContent = up.busy ? 'Đang tải lên…' : left ? 'Tải lên ' + left + ' ảnh' : 'Chọn ảnh để tải lên';
+  }
+
+  function upStampLines(it, p) {
+    if (!$('upStamp').checked) return null;
+    const lines = [stampNow(it.t)];
+    if (it.gps) lines.push(fmtCoord(it.gps.lat) + ', ' + fmtCoord(it.gps.lng));
+    lines.push(p.id + ' · ' + p.address);
+    return lines;
+  }
+
+  function saveUpload() {
+    if (!up || up.busy) return;
+    const p = state.byId[up.id]; if (!p) return;
+    const items = up.items, total = items.length;
+    if (!items.some(it => !it.done)) return;
+    const extra = $('upNote').value.trim();
+    const note = 'Tải từ máy tính' + (extra ? ': ' + extra : '');
+    up.busy = true; upRender();
+    const prog = $('upProg'); prog.hidden = false;
+    const ids = [];
+    let next = 0, done = items.filter(it => it.done).length, failed = null;
+    const showProg = () => { prog.textContent = 'Đang xử lý và tải ảnh ' + Math.min(done + 1, total) + '/' + total + '…'; };
+    // Tải 2 ảnh cùng lúc như form Kiểm tra hiện trường; ảnh đã lên rồi thì không tải lại khi bấm thử lại
+    const worker = () => {
+      const i = next++;
+      if (i >= total || failed) return Promise.resolve();
+      const it = items[i];
+      if (it.done) { ids[i] = it.done; return worker(); }
+      showProg();
+      return processImage(it.file, upStampLines(it, p))
+        .then(dataUrl => uploadPhoto(p, dataUrl, i + 1, 'Tải từ máy tính', i === total - 1))
+        .then(res => { it.done = res.fileId; it.bad = false; ids[i] = res.fileId; done++; showProg(); upRender(); return worker(); },
+          err => { it.bad = true; failed = failed || err; });
+    };
+    Promise.all([worker(), worker()]).then(() => { if (failed) throw failed; }).then(() => {
+      prog.textContent = 'Đang ghi vào lịch sử công trình…';
+      return call('apiSaveInspection', { id: p.id, status: '', note, lat: null, lng: null, acc: null, updateLocation: false, photoIds: ids });
+    }).then(res => {
+      // Như lần chỉ chụp ảnh trên điện thoại: hiện trạng giữ nguyên, ảnh đại diện đổi sang ảnh cuối
+      p.last = Object.assign({}, p.last || {}, { t: Date.now(), at: res.at, by: state.user.name, note, photos: ids.length, count: (p.last ? p.last.count || 0 : 0) + 1,
+        photo: { id: ids[ids.length - 1], n: ids.length, t: Date.now(), at: res.at } });
+      up.busy = false;
+      closeUpload();
+      refresh();
+      if (isOpen($('detail')) && $('detail').dataset.pid === p.id) openDetail(p.id);
+      if (!$('mpop').hidden && $('mpop').dataset.id === p.id) showPop(p);
+      toast('Đã thêm ' + ids.length + ' ảnh vào ' + p.id, 3000, true);
+    }).catch(err => {
+      if (!up) return;
+      up.busy = false; upRender();
+      prog.textContent = 'Tải chưa xong: ' + (err && err.message || err) + '. Bấm Tải lên để thử lại, ảnh đã lên sẽ không tải lại.' +
+        (items.some(it => it.bad && /\.hei[cf]$/i.test(it.file.name)) ? ' Ảnh HEIC của iPhone: mở bằng Ảnh của Windows rồi lưu thành JPG.' : '');
+    });
+  }
+
+  // Dán ảnh (Ctrl + V) khi bảng đang mở
+  document.addEventListener('paste', e => {
+    if (!up || !isOpen($('upSheet')) || up.busy) return;
+    const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+    if (!files.length) return;
+    e.preventDefault();
+    // ảnh dán không có tên tệp: đặt tên theo giờ dán
+    upAdd(files.map(f => f.name && f.name !== 'image.png' ? f : new File([f], 'dan-' + Date.now() + '.png', { type: f.type, lastModified: Date.now() })));
+  });
+  // Kéo ảnh thả thẳng vào hồ sơ hoặc popup bản đồ: mở bảng với các ảnh đó
+  [['detail', el => el.dataset.pid], ['mpop', el => el.dataset.id]].forEach(([elId, pid]) => {
+    const el = $(elId);
+    const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0;
+    el.addEventListener('dragover', e => { if (!hasFiles(e) || isPhone() || !pid(el)) return; e.preventDefault(); el.classList.add('drop-over'); });
+    el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop-over'); });
+    el.addEventListener('drop', e => {
+      el.classList.remove('drop-over');
+      if (!hasFiles(e) || isPhone() || !pid(el)) return;
+      e.preventDefault();
+      openUpload(pid(el), e.dataTransfer.files);
+    });
+  });
+
+  /** Đọc giờ chụp (DateTimeOriginal) và tọa độ GPS trong EXIF của ảnh JPEG. Không đọc được thì trả về {}. */
+  function readExif(file) {
+    if (!/jpe?g$/i.test(file.type) && !/\.jpe?g$/i.test(file.name || '')) return Promise.resolve({});
+    return file.slice(0, 256 * 1024).arrayBuffer().then(buf => {
+      const v = new DataView(buf);
+      if (v.getUint16(0) !== 0xFFD8) return {};
+      let o = 2;
+      while (o + 4 < v.byteLength) {
+        const mk = v.getUint16(o), len = v.getUint16(o + 2);
+        if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return parseTiff(v, o + 10);   // "Exif"
+        if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+        o += 2 + len;
+      }
+      return {};
+    }).catch(() => ({}));
+  }
+  function parseTiff(v, t) {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = o => v.getUint16(o, le), u32 = o => v.getUint32(o, le);
+    const ifd = off => {
+      const out = {}, n = u16(t + off);
+      for (let i = 0; i < n; i++) {
+        const e = t + off + 2 + i * 12;
+        out[u16(e)] = { type: u16(e + 2), count: u32(e + 4), at: e + 8 };
+      }
+      return out;
+    };
+    const ptr = en => u32(en.at);
+    const str = en => { const at = en.count > 4 ? t + ptr(en) : en.at; let s = ''; for (let i = 0; i < en.count - 1; i++) s += String.fromCharCode(v.getUint8(at + i)); return s; };
+    const rats = en => { const at = t + ptr(en), r = []; for (let i = 0; i < en.count; i++) r.push(u32(at + i * 8) / (u32(at + i * 8 + 4) || 1)); return r; };
+    const out = {};
+    try {
+      const i0 = ifd(u32(t + 4));
+      if (i0[0x8769]) {
+        const ex = ifd(ptr(i0[0x8769]));
+        const d = ex[0x9003] || ex[0x9004] || i0[0x0132];
+        const m = d && str(d).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+        if (m && +m[1] > 2000) out.t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+      }
+      if (i0[0x8825]) {
+        const g = ifd(ptr(i0[0x8825]));
+        if (g[2] && g[4]) {
+          const dms = a => a[0] + a[1] / 60 + a[2] / 3600;
+          let lat = dms(rats(g[2])), lng = dms(rats(g[4]));
+          if (g[1] && str({ count: 2, at: g[1].at }) === 'S') lat = -lat;
+          if (g[3] && str({ count: 2, at: g[3].at }) === 'W') lng = -lng;
+          if (lat && lng && isFinite(lat) && isFinite(lng)) { out.lat = lat; out.lng = lng; }
+        }
+      }
+    } catch (e) { /* EXIF hỏng: bỏ qua */ }
+    return out;
   }
 
   /* ---------------- Kiểm tra hiện trường ---------------- */
