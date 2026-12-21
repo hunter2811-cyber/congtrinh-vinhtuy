@@ -24,7 +24,7 @@
   <!-- Phông cho bìa hồ sơ khi in: năm (giống Elephant) và tiêu đề (giống .VnBodoniH) -->
   <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Playfair+Display:wght@900&display=swap&subset=vietnamese" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=fb6ac09b8168">
+  <link rel="stylesheet" href="styles.css?v=bcd5d61e68f4">
 </head>
 <body>
   <div id="app" class="app" data-view="map" data-page="map">
@@ -202,6 +202,7 @@
     <!-- Cập nhật hiện trạng nhanh (sau khi chụp) -->
     <div class="scrim" id="scrim" hidden></div>
     <section class="stsheet" id="stSheet" hidden data-open="false" role="dialog" aria-modal="true" aria-labelledby="stTitle"></section>
+    <section class="stsheet upsheet" id="upSheet" hidden data-open="false" role="dialog" aria-modal="true" aria-labelledby="upTitle"></section>
     <input type="file" id="snapInput" accept="image/*" capture="environment" hidden>
     <!-- Ảnh phóng to -->
     <div class="viewer" id="viewer" hidden role="dialog" aria-label="Ảnh hiện trường"></div>
@@ -250,9 +251,9 @@
 
   <datalist id="statusList"></datalist>
 
-  <script src="config.js?v=fb6ac09b8168"></script>
+  <script src="config.js?v=bcd5d61e68f4"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="app.js?v=fb6ac09b8168"></script>
+  <script src="app.js?v=bcd5d61e68f4"></script>
 </body>
 </html>
