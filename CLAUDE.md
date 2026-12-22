@@ -113,7 +113,12 @@ node /mnt/project-files/webapp/tools/build-demo.js <thư mục ra>
 
 ## Thông báo kiểm tra
 
-- Mỗi công trình kiểm tra 3 lần: lần 1 khi chuyển sang Thi công móng; lần 2 khi thi công tầng 3 (dưới 3 tầng: khi thi công tum); lần 3 khi Hoàn thiện. Ngày BB = ngày kiểm tra trong thông báo.
+- Mốc từng lần theo quy mô (anh chốt 22/12/2026, `kieuKt_` ở ThongBao.gs và `kieuKt` ở App.html, sửa một nơi thì sửa cả nơi kia):
+  - Xây mới từ 3 tầng: lần 1 khi thi công móng (hoặc tầng hầm), lần 2 khi thi công tầng 3, lần 3 khi Hoàn thiện.
+  - Dưới 3 tầng: có tum thì lần 2 khi thi công tum; không có tum thì chỉ 2 lần (móng, Hoàn thiện).
+  - Cải tạo, sửa chữa (GPSC/GPCT): tính từ tầng xây mới hoặc mở rộng thấp nhất (lần 1), tầng kế trên hoặc tum (lần 2), Hoàn thiện (lần 3); chỉ một tầng mới (vd chỉ xây mới tum) thì 2 lần; mở rộng từ T1 thì như xây mới; quy mô không đọc được thì không tự tạo.
+  - Một lần đổi hiện trạng chỉ tạo lần thấp nhất; lần sau chỉ tạo khi mốc của nó ghi từ ngày kiểm tra lần trước trở đi. Nháp máy chủ đã tạo mà anh xóa thì không tạo lại (Script Properties `TB_DA_TAO`); hiện trạng lùi thì quên để tạo lại.
+  - Ngày BB = ngày kiểm tra trong thông báo.
 - Ngày kiểm tra theo ngày tạo thông báo: thứ Hai–thứ Tư sau 2 ngày; thứ Năm, thứ Sáu → thứ Ba tuần sau; cập nhật thứ Bảy, Chủ nhật, ngày lễ coi như ngày làm việc kế tiếp. Hạn trình ký = ngày làm việc trước ngày kiểm tra. Giờ mặc định 8h30 đến 11h30. Cách tính có ở **hai nơi**: `src/App.html` (`henOf`, `hanTrinh`, `inspPlan`) và `ThongBao.gs` (`henOf_`, `hanTrinh_`, `inspPlan_`).
 - Máy chủ tạo file nháp Word từ mẫu có trường `{{...}}` trong Dropbox của anh (`<năm khởi công>/<STT>. <chủ đầu tư> - <địa chỉ>/TB lần N - KT dd.mm.yyyy (nháp).docx`) ngay khi lưu hiện trạng đạt mốc (ngày làm việc), và lúc 6h sáng mỗi ngày. Anh trình ký thì xóa chữ "(nháp)"; quá hạn trình thì đổi thành "(hết hạn)" và tạo nháp mới. Mốc đã qua trước khi bật tính năng ghi "x", không tự tạo.
 - Sửa hiện trạng lùi lại (về Chưa thi công, phá dỡ hoặc mốc thấp hơn): máy chủ xóa ngày các mốc cao hơn ở tab Tiến độ thi công, xóa nháp/hết hạn của lần không còn đạt mốc (trừ lần đã có TB/BB hoặc đã trình ký) và thư mục công trình nếu trống (`bacLui_`, `donLui_`; app có `bacLui`). "Dừng thi công" không dọn, không ghi ngày; nháp quá hạn khi đang dừng chỉ đổi thành hết hạn, không tạo nháp mới (anh tạo tay khi thi công lại).

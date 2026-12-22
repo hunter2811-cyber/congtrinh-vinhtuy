@@ -2985,29 +2985,57 @@
     do d.setDate(d.getDate() - 1); while (ngayNghi(d));
     return fmtD(d);
   }
-  /** Ba lần kiểm tra: mốc và ngày đạt mốc (theo tab Tiến độ thi công), biên bản đã có (cột BB trong file). */
+  /** Mốc của từng lần kiểm tra theo quy mô (anh chốt 22/12/2026), giống kieuKt_ ở ThongBao.gs. Mỗi lần là { min: bậc mốc, moc: tên } hoặc null (không có lần đó).
+      Xây mới: móng (hoặc hầm) / T3 / hoàn thiện; dưới 3 tầng: móng / tum / hoàn thiện, không có tum thì chỉ móng / hoàn thiện.
+      Cải tạo (GPSC/GPCT): tầng xây mới hoặc mở rộng thấp nhất / tầng kế trên hoặc tum / hoàn thiện; chỉ một tầng mới thì 2 lần; không đọc được thì tay = true. */
+  function kieuKt(scale, gpxd) {
+    const l = String(scale || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const MONG = { min: 0, moc: 'Thi công móng' }, TUM = { min: 50, moc: 'Thi công tum' }, HT = { min: 60, moc: 'Hoàn thiện' };
+    const T = n => ({ min: 1 + n, moc: 'Thi công T' + n });
+    if (/gpsc|gpct/i.test(String(gpxd || '')) || /cải t[ạa]o|sửa chữa|giữ nguyên/.test(l)) {
+      const m = l.match(/(mở rộng|xây mới|nâng)[\s\S]*$/);
+      if (!m || /thành/.test(m[0])) return { lan: [null, null, null], tay: true };
+      const fl = [], tum = m[0].indexOf('tum') >= 0;
+      m[0].replace(/\bt(\d+)((?: ?, ?\d+)*)/g, (x, v, rest) => { fl.push(+v); (rest.match(/\d+/g) || []).forEach(n => fl.push(+n)); });
+      m[0].replace(/tầng (\d+)/g, (x, v) => { fl.push(+v); });
+      const lo = fl.length ? Math.min.apply(null, fl) : 0, hi = fl.length ? Math.max.apply(null, fl) : 0;
+      if (!fl.length && tum) return { lan: [TUM, HT, null] };
+      if (lo >= 2 && lo <= 6) {
+        const b = hi > lo ? T(lo + 1) : tum ? TUM : null;
+        return { lan: b ? [T(lo), b, HT] : [T(lo), HT, null] };
+      }
+      if (lo !== 1) return { lan: [null, null, null], tay: true };
+    }
+    const sc = parseScale(scale);
+    if (!sc.manual && sc.n > 0 && sc.n < 3) return { lan: sc.tum ? [MONG, TUM, HT] : [MONG, HT, null] };
+    return { lan: [MONG, T(3), HT] };
+  }
+  /** Ba lần kiểm tra: mốc và ngày đạt mốc (theo tab Tiến độ thi công), biên bản đã có (cột BB trong file).
+      Lần không có theo quy mô: khong = true. Lần sau chỉ tính mốc ghi từ ngày kiểm tra lần trước trở đi (như máy chủ). */
   function inspPlan(p) {
     const pr = Object.assign({}, p.progress || {});
     const cur = mocOf(p.status);
     if (cur && !pr[cur]) pr[cur] = '?';   // đã ở mốc này nhưng chưa ghi ngày (công trình có từ trước khi có tab Tiến độ)
-    const sc = parseScale(p.scale);
-    const few = !sc.manual && sc.n > 0 && sc.n < 3;   // dưới 3 tầng: lần 2 là khi thi công tum
-    const first = ok => {   // mốc sớm nhất thỏa điều kiện (công trình nhảy cóc, vd móng → T2, vẫn tính)
+    const kt = kieuKt(p.scale, p.gpxd);
+    const first = (dk, tu) => {   // mốc sớm nhất thỏa điều kiện (công trình nhảy cóc, vd móng → T2, vẫn tính)
       let hit = null;
+      if (!dk) return hit;
       Object.keys(pr).forEach(k => {
-        if (!pr[k] || !ok(mocRank(k))) return;
+        if (!pr[k] || mocRank(k) < dk.min) return;
         const t = dateValue(pr[k]) || Infinity;
+        if (tu && !(t >= tu && t !== Infinity)) return;
         if (!hit || t < hit.t) hit = { t, key: k, date: isDate(pr[k]) ? pr[k] : '' };
       });
       return hit;
     };
-    return [
-      { lan: 1, moc: 'Thi công móng', hit: first(r => r >= 1) },
-      { lan: 2, moc: few ? 'Thi công tum' : 'Thi công tầng 3', hit: first(r => few ? r >= 50 : r >= 4) },
-      { lan: 3, moc: 'Hoàn thiện', hit: first(r => r >= 60) }
-    ].map((d, i) => {
+    let truoc = null;   // lần trước có trong quy mô: { co: đã đạt / đã làm, kt: ngày kiểm tra (ước tính), 0 = không rõ }
+    return kt.lan.map((dk, i) => {
       const c = (p.checks && p.checks[i]) || {};
-      return Object.assign(d, { bb: isDate(c.bb) ? c.bb.trim() : '', hen: henOf(d.hit && d.hit.date), gio: gioKT() });
+      const bb = isDate(c.bb) ? c.bb.trim() : '';
+      const hit = !dk ? null : !truoc ? first(dk) : !truoc.co ? null : first(dk, truoc.kt);
+      const hen = henOf(hit && hit.date);
+      if (dk) truoc = { co: !!(hit || bb || c.tb), kt: dateValue(bb) || (hit && hit.date ? dateValue(hen) : 0) || (isDate(c.tb) ? dateValue(c.tb) : 0) };
+      return { lan: i + 1, moc: dk ? dk.moc : 'Không có (theo quy mô)', khong: !dk, tay: !!kt.tay, hit, bb, hen, gio: gioKT() };
     });
   }
   /** Hiện trạng mới đạt mốc nào thì ghi ngày vào tiến độ (máy chủ ghi vào tab "Tiến độ thi công"; ô đã có thì giữ). */
@@ -3085,7 +3113,7 @@
   function openNotice(id) {
     const p = state.byId[id]; if (!p) return;
     const plan = inspPlan(p);
-    const it = plan.find(x => !x.bb && x.hit) || plan.find(x => !x.bb) || plan[2];
+    const it = plan.find(x => !x.bb && x.hit) || plan.find(x => !x.bb && !x.khong) || plan.filter(x => !x.khong).pop() || plan[0];
     const el = $('printDoc');
     el.setAttribute('aria-label', 'In thông báo kiểm tra');
     el.innerHTML =
